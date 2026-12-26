@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 const P = "node_modules/pdfjs-dist/", files = {};
 for (const d of ["cmaps", "standard_fonts"]) for (const f of readdirSync(P + d)) if (/\.(bcmap|pfb|ttf)$/.test(f)) files[f] = readFileSync(`${P}${d}/${f}`);
 for (const f of ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm"]) files[f] = readFileSync(`${P}wasm/${f}`);
-const packed = Buffer.from(zipSync(files, { level: 9, mtime: new Date("2026-01-01T12:00:00Z") })).toString("base64"), sample = readFileSync("web/sample.pdf").toString("base64");
+const packed = Buffer.from(zipSync(files, { level: 9, mtime: new Date(2026, 0, 1, 12) })).toString("base64"), sample = readFileSync("web/sample.pdf").toString("base64");
 const out = await build({
   entryPoints: ["web/app.js"], bundle: true, format: "iife", minify: true, write: false, target: "es2022", legalComments: "inline", charset: "utf8", loader: { ".mjs": "js" },
   external: ["node:*", "fs", "module", "url", "path"], define: { "import.meta.url": '""' }, logLevel: "error",
