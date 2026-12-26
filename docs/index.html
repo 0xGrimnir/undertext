@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Undertext</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Undertext examines redacted PDF files for content they still give away, and writes clean copies. It is free, open source and runs entirely on your own computer.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Undertext">
+<meta property="og:description" content="Examines redacted PDF files for content they still give away, and writes clean copies.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://0xgrimnir.github.io/undertext/">
+<meta property="og:image" content="https://0xgrimnir.github.io/undertext/figures/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://0xgrimnir.github.io/undertext/">
+<link rel="icon" href="figures/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="first">
+  <header>
+    <p class="name">Undertext</p>
+    <nav aria-label="Site"><a href="#method">Method</a><a href="#checks">Checks</a><a href="#limits">Limits</a><a href="https://github.com/0xGrimnir/undertext">Source</a></nav>
+  </header>
+  <div class="lead">
+    <h1>This memo was redacted. Drag the red line to read what is still in the file.</h1>
+    <p>Undertext examines PDF files for content that a redaction hid but did not remove. It then writes a clean copy in which that content no longer exists.</p>
+    <p class="go"><a class="btn" href="undertext.html">Open the tool</a><a class="btn line" href="undertext.html" download="undertext.html">Download it, 4.5 MB</a></p>
+    <p class="fine">It is one HTML page that works offline. The browser is instructed to block every connection the page could make, so a file you open stays on your computer.</p>
+  </div>
+  <figure class="desk">
+    <div id="sheet">
+      <img src="figures/printed.webp" width="1342" height="1440" alt="A fictional interview memorandum as printed. Black boxes cover the witness, an employee number, a name and a signature, and one passage is painted white.">
+      <div class="stored"><img src="figures/stored.webp" width="1342" height="1440" alt="The same page as stored. The witness Jane Roe, a Social Security number, the name Richard Miles, a bank account and a signature are all legible."></div>
+      <div class="edge" aria-hidden="true"><span>As printed</span><span>As stored</span></div>
+      <input id="lift" type="range" min="0" max="100" value="28" aria-label="Share of the page shown as printed">
+    </div>
+    <figcaption>The memorandum is fictional. Undertext produced both pictures from the same file.</figcaption>
+  </figure>
+</div>
+
+<main id="main">
+  <section id="method">
+    <h2>A letter that changes nothing on the page is a hidden letter</h2>
+    <div class="cols">
+      <p>Undertext paints each page as a reader sees it, and then paints it again with the text withheld. It compares the two pictures around every character. If taking a character away changes no pixel, the reader could not see it, but the file still contains it.</p>
+      <p>The test does not depend on the colour of the cover. It finds text under black boxes, white boxes, patterns, photographs, thick lines and annotations, and text that was given the colour of its background. A second pass lifts the shapes themselves and looks for scans, signatures and drawings underneath.</p>
+    </div>
+    <div class="strips">
+      <figure><img src="figures/with-text.webp" width="1149" height="161" alt="Three lines of the memorandum with one black box and one white gap." loading="lazy"><figcaption>The page as painted</figcaption></figure>
+      <figure><img src="figures/without-text.webp" width="1149" height="161" alt="The same area without text. Only the black box remains." loading="lazy"><figcaption>The page with its text withheld</figcaption></figure>
+      <figure><img src="figures/difference.webp" width="1149" height="161" alt="The difference between the two. Two red outlines mark characters that are in the file but changed nothing." loading="lazy"><figcaption>The difference. Characters inside the red outlines are in the file but changed nothing.</figcaption></figure>
+    </div>
+    <p class="after"><a href="https://github.com/0xGrimnir/undertext/blob/main/docs/METHOD.md">Read the full method</a></p>
+  </section>
+
+  <section id="checks">
+    <h2>It examines the whole file as well as the page</h2>
+    <div class="lists">
+      <div>
+        <h3>On the page</h3>
+        <dl>
+          <dt>Covered text</dt><dd>Text hidden by any shape, picture, annotation or matching colour</dd>
+          <dt>Covered pictures</dt><dd>Scans, signatures and line work beneath an opaque shape</dd>
+          <dt>Unapplied marks</dt><dd>Redactions that were placed in an editor and never carried out</dd>
+          <dt>Hidden layers</dt><dd>Text on a layer that is switched off</dd>
+          <dt>Cropped areas</dt><dd>Text and picture areas outside the visible page</dd>
+          <dt>Repeated values</dt><dd>A covered value that is printed in plain sight elsewhere</dd>
+          <dt>Tight boxes</dt><dd>Boxes whose width narrows down the word that was removed</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>Inside the file</h3>
+        <dl>
+          <dt>Earlier saves</dt><dd>Each earlier version, opened and compared with the current one</dd>
+          <dt>Leftovers</dt><dd>Deleted pages, unused text and unused pictures that are still stored</dd>
+          <dt>Comments</dt><dd>Review notes, their authors and hidden annotations</dd>
+          <dt>Form fields</dt><dd>Values that a hidden field keeps</dd>
+          <dt>Tags and bookmarks</dt><dd>Alternate text and titles that repeat removed words</dd>
+          <dt>Attachments</dt><dd>Files carried inside the PDF, and page thumbnails</dd>
+          <dt>Metadata</dt><dd>Names, titles, edit history, and the camera and position stored in photographs</dd>
+        </dl>
+      </div>
+    </div>
+    <p class="terms">You can also enter the names and numbers that must not be in the file. Undertext searches for them in every one of these places.</p>
+  </section>
+
+  <section id="use">
+    <h2>Use it in a browser or in a release script</h2>
+    <div class="cols">
+      <div>
+        <p>Drop one or more PDFs on the page. Each finding shows where the content is, what hides it and how to deal with it. Reports mask the recovered values, so they can be shared.</p>
+        <p>A clean copy repaints every page and carries nothing else over. It is examined in the same way before you save it.</p>
+      </div>
+      <div>
+        <pre><code>git clone https://github.com/0xGrimnir/undertext
+cd undertext &amp;&amp; npm install
+node cli/undertext.js filing.pdf \
+  --term "Mary Major" --fix filing-clean.pdf</code></pre>
+        <p>The command line version needs Node.js 22.13 or later. Its exit status tells a script whether to stop a release.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="limits">
+    <h2>An examination that finds nothing is not proof that a file is safe</h2>
+    <div class="cols">
+      <p>Undertext does not read words inside a scanned picture, so look at every page before release. In an encrypted file some checks cannot run, and the report says which ones. A clean copy keeps the size of each box, which can still narrow down a short name.</p>
+      <p>The test suite covers 43 purpose-built files. The engine has also been run on more than 1,100 public PDFs, most of them collected because they are difficult to read. Reports of files that it gets wrong are welcome in the <a href="https://github.com/0xGrimnir/undertext/issues">issue tracker</a>. Please remove anything confidential first.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>
+    <p class="name">Undertext</p>
+    <p>The undertext of a manuscript is the erased writing that can still be read beneath a later one.</p>
+  </div>
+  <div>
+    <p>A work of Jones Unlimited, Indianapolis</p>
+    <p>Copyright 2026 Tyler L. Jones, <a href="https://orcid.org/0009-0007-5393-7584" class="id">ORCID 0009-0007-5393-7584</a></p>
+  </div>
+  <div>
+    <p><a href="https://github.com/0xGrimnir/undertext/blob/main/LICENSE">Apache License 2.0</a></p>
+    <p><a href="https://github.com/0xGrimnir/undertext/blob/main/THIRD-PARTY.md">Third-party components</a></p>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

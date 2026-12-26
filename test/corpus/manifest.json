@@ -1,0 +1,245 @@
+{
+  "leak-01-black-boxes": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Filled black rectangles drawn after live text"
+  },
+  "leak-02-partial-run": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "The box covers a few words in the middle of one long text run"
+  },
+  "leak-03-whiteout": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "White rectangles over live text"
+  },
+  "leak-04-hatched-cover": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Hatched pattern boxes over live text"
+  },
+  "leak-05-image-cover": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "A picture placed over live text"
+  },
+  "leak-06-square-annotation": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "A black Square annotation over live text"
+  },
+  "leak-07-unapplied-redact": {
+    "expect": [
+      "unapplied-redaction"
+    ],
+    "note": "Redaction mark never applied"
+  },
+  "leak-08-unapplied-redact-objstm": {
+    "expect": [
+      "unapplied-redaction"
+    ],
+    "note": "The same mark stored inside a compressed object stream"
+  },
+  "leak-09-scan-under-boxes": {
+    "expect": [
+      "covered-graphics"
+    ],
+    "note": "Vector boxes drawn over an unredacted scan"
+  },
+  "leak-10-signature-under-box": {
+    "expect": [
+      "covered-graphics"
+    ],
+    "note": "A vector signature under a black box"
+  },
+  "leak-11-ocr-layer-survives": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Boxes are burned into the scan but the OCR text layer was kept"
+  },
+  "leak-12-white-on-white": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Text recoloured to match the page"
+  },
+  "leak-13-cropped-page": {
+    "expect": [
+      "off-page-text"
+    ],
+    "note": "The page was cropped and the hidden part kept its text"
+  },
+  "leak-14-hidden-layer": {
+    "expect": [
+      "hidden-layer-text"
+    ],
+    "note": "Values moved to a layer that is switched off"
+  },
+  "leak-15-earlier-revision": {
+    "expect": [
+      "earlier-revision"
+    ],
+    "note": "Text really was removed, but the save appended to the original"
+  },
+  "leak-16-metadata": {
+    "expect": [
+      "document-metadata",
+      "xmp-metadata"
+    ],
+    "note": "UTF-16 author, custom field and a compressed XMP packet"
+  },
+  "leak-17-attachment": {
+    "expect": [
+      "embedded-file"
+    ],
+    "note": "The original is still attached"
+  },
+  "leak-18-review-comment": {
+    "expect": [
+      "annotation-content"
+    ],
+    "note": "A hidden review comment names the redacted person"
+  },
+  "leak-19-hidden-form-field": {
+    "expect": [
+      "form-value"
+    ],
+    "note": "A hidden form field keeps its value"
+  },
+  "leak-20-tags-and-bookmarks": {
+    "expect": [
+      "accessibility-text",
+      "bookmark-text"
+    ],
+    "note": "Alternate text, ActualText and a bookmark repeat removed text"
+  },
+  "leak-21-orphaned-stream": {
+    "expect": [
+      "orphaned-content"
+    ],
+    "note": "An unreferenced copy of the page content remains in the file"
+  },
+  "leak-22-cropped-image": {
+    "expect": [
+      "cropped-image"
+    ],
+    "note": "A picture is cropped on the page but stored whole"
+  },
+  "leak-23-photo-exif": {
+    "expect": [
+      "image-metadata"
+    ],
+    "note": "An embedded photograph carries camera and GPS data"
+  },
+  "leak-24-rotated-page": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Black boxes on a rotated page"
+  },
+  "leak-25-nested-form": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Text and boxes both inside a scaled form object"
+  },
+  "leak-26-tight-box": {
+    "expect": [
+      "width-leak"
+    ],
+    "note": "Text was removed, but the box still measures it"
+  },
+  "leak-27-page-thumbnail": {
+    "expect": [
+      "page-thumbnail"
+    ],
+    "note": "The stored page thumbnail predates the redaction"
+  },
+  "leak-28-visible-elsewhere": {
+    "expect": [
+      "covered-text",
+      "visible-elsewhere"
+    ],
+    "note": "The covered name is printed in clear further down"
+  },
+  "leak-29-label-over-box": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Boxes over live text with a white REDACTED label on top"
+  },
+  "leak-30-thick-lines": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Thick black lines drawn through live text"
+  },
+  "leak-31-black-highlighter": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "A black highlighter in multiply mode"
+  },
+  "leak-32-restricted-file": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "Black boxes in a file with an owner password"
+  },
+  "leak-33-detached-page": {
+    "expect": [
+      "orphaned-content"
+    ],
+    "note": "A deleted page is still stored because a bookmark target refers to it"
+  },
+  "clean-01-table-with-dark-header": {
+    "expect": [],
+    "note": "White text on a dark header, shaded rows"
+  },
+  "clean-02-linearized": {
+    "expect": [],
+    "note": "Linearized (fast web view) file: two %%EOF markers, one revision"
+  },
+  "clean-03-proper-redaction": {
+    "expect": [],
+    "note": "Text removed, wide boxes labelled REDACTED"
+  },
+  "clean-04-ocr-scan": {
+    "expect": [],
+    "note": "An ordinary scan with an OCR text layer"
+  },
+  "clean-05-translucent-highlight": {
+    "expect": [],
+    "note": "Yellow highlight that leaves the text readable"
+  },
+  "clean-06-rules-and-frames": {
+    "expect": [],
+    "note": "Ruled lines and an empty frame"
+  },
+  "clean-07-text-over-picture": {
+    "expect": [],
+    "note": "Caption over a photograph"
+  },
+  "clean-08-harmless-update": {
+    "expect": [],
+    "note": "An update that only added text"
+  },
+  "clean-09-inverted-type3-font": {
+    "expect": [],
+    "note": "Visible text in a font whose glyph space is upside down"
+  },
+  "leak-34-black-on-black": {
+    "expect": [
+      "covered-text"
+    ],
+    "note": "A short answer in black type on a black highlight"
+  }
+}

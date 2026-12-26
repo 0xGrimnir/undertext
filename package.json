@@ -1,0 +1,55 @@
+{
+  "name": "undertext",
+  "version": "0.1.0",
+  "description": "Finds content that redacted PDF files still give away, and writes clean copies. Runs entirely on your own computer.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "homepage": "https://0xgrimnir.github.io/undertext/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0xGrimnir/undertext.git"
+  },
+  "author": "Tyler L. Jones (https://orcid.org/0009-0007-5393-7584)",
+  "keywords": [
+    "pdf",
+    "redaction",
+    "privacy",
+    "forensics",
+    "metadata",
+    "foia"
+  ],
+  "bin": {
+    "undertext": "cli/undertext.js"
+  },
+  "exports": {
+    ".": "./src/audit.js",
+    "./repair": "./src/repair.js",
+    "./report": "./src/report.js",
+    "./node": "./src/node.js"
+  },
+  "files": [
+    "src",
+    "cli",
+    "docs/undertext.html",
+    "NOTICE",
+    "THIRD-PARTY.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node tools/build.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438",
+    "pdf-lib": "1.17.1",
+    "fflate": "0.8.4",
+    "@napi-rs/canvas": "1.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "@fontsource-variable/familjen-grotesk": "6.0.0",
+    "@fontsource-variable/spline-sans-mono": "6.0.0"
+  }
+}

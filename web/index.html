@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Undertext</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--CSP-->
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="who">
+    <h1>Undertext</h1>
+    <p>Examines redacted PDFs for content they still give away. Files stay on this computer.</p>
+  </div>
+  <p id="verdict" role="status" aria-live="polite">Preparing the sample document.</p>
+  <div class="open">
+    <label class="btn main" for="file">Open PDFs</label>
+    <input id="file" type="file" accept="application/pdf,.pdf" multiple>
+    <button class="btn" id="sample" type="button">Show the sample</button>
+  </div>
+</header>
+
+<main>
+  <section id="desk" aria-label="Page">
+    <div class="tools">
+      <div class="pager">
+        <button id="prev" type="button" aria-label="Previous page">Previous</button>
+        <span id="where">Page 1 of 1</span>
+        <button id="next" type="button" aria-label="Next page">Next</button>
+      </div>
+      <label class="lift" for="lift"><span id="lift-label">Lift the covers</span><input id="lift" type="range" min="0" max="100" value="0" aria-valuetext="As printed"></label>
+    </div>
+    <div class="scroller">
+      <div id="sheet">
+        <canvas id="printed"></canvas>
+        <canvas id="stored" aria-hidden="true"></canvas>
+        <div id="marks"></div>
+        <div id="edge" aria-hidden="true"><span class="l">As printed</span><span class="r" id="stored-label">As stored</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel" aria-label="Results">
+    <div id="files"><label for="pick">File</label><select id="pick"></select></div>
+    <div id="progress" hidden><div><i></i></div><span></span><button id="cancel" type="button">Stop</button></div>
+    <div class="tabs" role="tablist" aria-label="Results">
+      <button role="tab" id="t-findings" aria-controls="findings" aria-selected="true">Findings</button>
+      <button role="tab" id="t-terms" aria-controls="terms" aria-selected="false" tabindex="-1">Search terms</button>
+      <button role="tab" id="t-checks" aria-controls="checks" aria-selected="false" tabindex="-1">Checks and report</button>
+      <button role="tab" id="t-clean" aria-controls="clean" aria-selected="false" tabindex="-1">Clean copy</button>
+    </div>
+    <div id="findings" role="tabpanel" aria-labelledby="t-findings"></div>
+    <div id="terms" role="tabpanel" aria-labelledby="t-terms" hidden>
+      <h2>Words that must not be in the file</h2>
+      <p>Enter names, numbers or phrases, one per line. Every place in the file is searched for them, including attachments, comments, metadata and earlier saves.</p>
+      <textarea id="list" rows="7" spellcheck="false" autocomplete="off" aria-label="Terms, one per line"></textarea>
+      <button class="btn main" id="search" type="button">Search the open files</button>
+      <p id="term-result" role="status"></p>
+    </div>
+    <div id="checks" role="tabpanel" aria-labelledby="t-checks" hidden></div>
+    <div id="clean" role="tabpanel" aria-labelledby="t-clean" hidden>
+      <h2>Write a clean copy</h2>
+      <p>Every page is repainted as a picture and placed in a new file. Nothing else from the original is carried over, and redaction marks are painted solid black. The copy is then examined in the same way as the original.</p>
+      <div class="field"><label for="dpi">Resolution</label><select id="dpi"><option value="150">150 dpi, smaller file</option><option value="200" selected>200 dpi, for filing</option><option value="300">300 dpi, for print</option></select></div>
+      <label class="check"><input type="checkbox" id="also" checked><span>Also black out search terms and covered values that are printed in plain sight elsewhere</span></label>
+      <label class="check"><input type="checkbox" id="searchable"><span>Keep the visible words searchable and readable by screen readers</span></label>
+      <button class="btn main" id="fix" type="button">Write a clean copy</button>
+      <div id="fixed" role="status"></div>
+    </div>
+  </section>
+</main>
+<div id="drop" hidden><p>Drop the files to examine them here</p></div>
+<dialog id="secret"><form method="dialog"><h2>This file needs a password</h2><p id="secret-name"></p><input id="secret-value" type="password" autocomplete="off" aria-label="Password"><div><button class="btn" value="skip">Skip this file</button><button class="btn main" value="ok">Open</button></div></form></dialog>
+<!--JS-->
+</body>
+</html>
