@@ -116,7 +116,7 @@ function listFindings() {
   const top = el("div", { className: "bar" });
   top.append(el("p", {}, reveal ? "Recovered values are shown in full." : "Recovered values are masked."), el("button", { type: "button", className: "link", onclick: () => { reveal = !reveal; listFindings(); listChecks(); } }, reveal ? "Mask values" : "Show values"));
   if (r.findings.length) box.append(top);
-  else box.append(el("p", { className: "none" }, r.summary.verdict === "incomplete" ? "Nothing was found, but some checks did not run. See Checks and report." : "None of the checks found anything. Look at each page yourself before release: legible text inside a scanned picture is not read by this tool."));
+  else box.append(el("p", { className: "none" }, r.summary.verdict === "incomplete" ? "Nothing was found, but some checks did not run. See Report." : "None of the checks found anything. Look at each page yourself before release: legible text inside a scanned picture is not read by this tool."));
   for (const level of ["exposed", "review", "note"]) {
     const list = r.findings.filter((f) => f.level === level); if (!list.length) continue;
     box.append(el("h3", { className: `group ${level}` }, el("span", {}, LEVEL_LABEL[level]), el("span", {}, String(list.length))));
