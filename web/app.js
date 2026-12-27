@@ -5,8 +5,9 @@ import { unzipSync } from "fflate";
 import { audit, openSightings, VERSION } from "../src/audit.js";
 import { openPage } from "../src/page.js";
 import { repair } from "../src/repair.js";
+import { KINDS, findTerm, findValues, toBoxes } from "../src/redact.js";
 import { CHECKS, LEVEL_LABEL, REMEDY, explain } from "../src/checks.js";
-import { mask } from "../src/patterns.js";
+import { mask, squash } from "../src/patterns.js";
 import { shareable, toMarkdown, VERDICT } from "../src/report.js";
 import packed from "undertext:resources";
 import sampleData from "undertext:sample";
@@ -37,7 +38,7 @@ async function examine(entry) {
   const onProgress = async (p) => { text.textContent = p.stage === "page" ? `Page ${p.page} of ${p.pages}` : p.stage === "revisions" ? (p.revision ? `Comparing save ${p.revision} of ${p.revisions}` : "Comparing earlier saves") : p.stage === "structure" ? "Reading the file structure" : "Opening"; if (p.stage === "page") bar.style.width = `${(p.page / p.pages) * 90}%`; };
   try {
     for (;;) {
-      try { entry.report = await audit(entry.bytes, env, { password: entry.password, terms: terms(), onProgress, signal: stop.signal, name: entry.name }); break; }
+      const text = new Map(); try { entry.report = await audit(entry.bytes, env, { password: entry.password, terms: terms(), onProgress, onPage: (n, lines) => text.set(n, lines), signal: stop.signal, name: entry.name }); entry.text = text; entry.values = findValues(text); break; }
       catch (e) { if (e.name !== "PasswordException") throw e; const p = await askPassword(entry, e.code === 2); if (p === null) throw new Error("This file needs a password."); entry.password = p; }
     }
     entry.state = "done"; entry.error = null;
@@ -54,7 +55,7 @@ function askPassword(entry, wrong) {
 }
 
 function add(name, bytes, isSample = false) {
-  const entry = { name, bytes, isSample, state: "waiting" };
+  const entry = { name, bytes, isSample, state: "waiting", marks: { drawn: [], values: [], phrases: [], left: [] }, past: [] };
   files.push(entry);
   return entry;
 }
@@ -101,10 +102,10 @@ function show(entry) {
   else {
     say(entry.isSample ? `${plural(entry.report.summary.exposed, "item", "items")} can be recovered from this sample document.` : headline(entry.report));
     const first = entry.report.findings.find((f) => f.view && f.page); if (changed && first) page = first.page;
-    if (entry.isSample && changed) setTimeout(() => lift(61), 60);
+    if (entry.isSample && changed) { if (mode === "clean") kept = 61; else setTimeout(() => mode !== "clean" && lift(61), 60); }
   }
-  if (entry.state === "done" && !changed) { const first = entry.report.findings.find((f) => f.view && f.page); if (first && !chosen) page = first.page; if (entry.isSample) lift(61); }
-  listFindings(); listChecks(); draw();
+  if (entry.state === "done" && !changed) { const first = entry.report.findings.find((f) => f.view && f.page); if (first && !chosen) page = first.page; if (entry.isSample && mode !== "clean") lift(61); }
+  listFindings(); listChecks(); listMarks(); draw();
 }
 
 function valueNode(text, long) { return el("span", { className: `v${long ? " long" : ""}` }, reveal ? text : mask(text)); }
@@ -196,7 +197,8 @@ async function draw() {
     const t = el("button", { type: "button", className: `tag${chosen === f.id ? " on" : ""}`, onclick: b.onclick, attrs: { "data-level": f.level, "aria-hidden": "true", tabindex: "-1" } }, String(f.id));
     t.style.top = `${Math.max(0, (v[1] + v[3]) / 2) * 100}%`; t.style.setProperty("--n", tagAt((v[1] + v[3]) / 2)); return [b, t];
   })));
-  $("marks").querySelector(".on")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  paintAreas();
+  if (mode !== "clean") $("marks").querySelector(".on")?.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 function lift(v) {
@@ -218,6 +220,91 @@ function listChecks() {
   if (r.limits.length) box.append(el("h2", {}, "Limits of this examination"), el("ul", { className: "limits" }, ...r.limits.map((l) => el("li", {}, l))));
   box.append(el("h2", {}, "What was checked"), el("table", {}, el("tbody", {}, ...Object.entries(CHECKS).map(([k, c]) => { const n = r.findings.filter((f) => f.check === k).length, s = r.coverage[k] ?? "not run"; return el("tr", {}, el("td", {}, c.title, el("small", {}, c.scope)), el("td", {}, n ? el("span", { className: r.findings.some((f) => f.check === k && f.level === "exposed") ? "bad" : "" }, `${n} found`) : s === "done" ? "Nothing found" : state[s])); }))));
 }
+
+// ---------------------------------------------------------------- marking
+// Marks are never changed in place, so Undo is a matter of going back one.
+let mode = "findings";
+const key = ({ page, box }) => `${page}:${box.map((v) => v.toFixed(4)).join()}`;
+const mark = (change) => { const e = current; e.past.push(e.marks); e.marks = { ...e.marks, ...change }; listMarks(); paintAreas(); };
+const without = (list, x) => list.filter((q) => q !== x);
+// A fresh choice of a value or phrase marks all its places again.
+const again = (places) => { const own = new Set(places.map(key)); return current.marks.left.filter((k) => !own.has(k)); };
+
+function areas(e) {
+  const m = e.marks, left = new Set(m.left), seen = new Set(), out = [];
+  const put = (p, drawn) => { const k = key(p); if (left.has(k) && !drawn || seen.has(k)) return; seen.add(k); out.push({ ...p, drawn }); };
+  for (const v of e.values ?? []) if (m.values.includes(v.id)) v.places.forEach((p) => put(p));
+  for (const p of m.phrases) p.places.forEach((q) => put(q));
+  for (const d of m.drawn) put(d, d);
+  return out;
+}
+
+function paintAreas() {
+  const box = $("areas"); if (!current) return;
+  // Areas that the option in the panel adds are shown as well, so nothing in the copy is a surprise.
+  const auto = ($("also").checked && current.report ? openSightings(current.report).get(page) ?? [] : []).map((b) => { const i = el("i", { className: "auto" }); place(i, b); return i; });
+  box.replaceChildren(...auto, ...areas(current).filter((a) => a.page === page).map((a, i) => {
+    const b = el("button", { type: "button", attrs: { "aria-label": `Remove marked area ${i + 1}` }, onclick: () => mark(a.drawn ? { drawn: without(current.marks.drawn, a.drawn) } : { left: [...current.marks.left, key(a)] }) });
+    place(b, a.box); return b;
+  }));
+}
+const place = (node, b) => Object.assign(node.style, { left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${(b[2] - b[0]) * 100}%`, height: `${(b[3] - b[1]) * 100}%` });
+
+const opened = new Set();
+function listMarks() {
+  const e = current, box = $("found"), m = e.marks, list = e.values ?? [], done = e.state === "done"; box.replaceChildren(); $("phrases").replaceChildren();
+  const n = areas(e), on = new Set(n.map((a) => a.page)).size;
+  $("count").textContent = n.length ? `${plural(n.length, "area", "areas")} marked on ${plural(on, "page", "pages")}.` : "Nothing is marked yet.";
+  const more = $("also").checked && e.report ? [...openSightings(e.report).values()].reduce((s, b) => s + b.length, 0) : 0;
+  if (more) $("count").textContent += ` ${plural(more, "more place", "more places")}, shown with a dashed edge, will be blacked out because ${more === 1 ? "it repeats" : "they repeat"} a covered value or a search term.`;
+  $("undo").disabled = !e.past.length; $("clear").disabled = !n.length; $("repeat").hidden = !m.drawn.length || (e.report?.file.pages ?? 1) < 2; $("phrase").querySelector("button").disabled = !done;
+  if (done) {
+    const usual = list.filter((v) => !KINDS.find((k) => k.key === v.key).common), all = usual.length && usual.every((v) => m.values.includes(v.id));
+    box.append(el("div", { className: "bar" }, el("h3", {}, "Recognized in the visible text"), usual.length ? el("button", { type: "button", className: "link", title: "Dates and amounts are left for you to choose", onclick: () => mark(all ? { values: m.values.filter((id) => !usual.some((v) => v.id === id)) } : { values: [...new Set([...m.values, ...usual.map((v) => v.id)])], left: again(usual.flatMap((v) => v.places)) }) }, all ? "Unmark all" : "Mark all but dates and amounts") : null));
+    if (!list.length) box.append(el("p", {}, "No numbers, addresses or dates of a known form were recognized. Look through the pages yourself."));
+  }
+  for (const k of KINDS) {
+    const own = list.filter((v) => v.key === k.key); if (!own.length) continue;
+    const yes = own.filter((v) => m.values.includes(v.id)).length;
+    const every = el("input", { type: "checkbox", checked: yes === own.length, indeterminate: yes > 0 && yes < own.length, attrs: { "aria-label": `Mark every value of this kind: ${k.label}` }, onchange: (ev) => { const ids = own.map((v) => v.id); mark(ev.target.checked ? { values: [...new Set([...m.values, ...ids])], left: again(own.flatMap((v) => v.places)) } : { values: m.values.filter((id) => !ids.includes(id)) }); } });
+    const body = el("ul"), d = el("details", { open: opened.has(k.key) }, el("summary", {}, el("span", {}, k.label), el("span", {}, yes ? `${yes} of ${own.length}` : String(own.length))), body);
+    const fill = () => { if (body.childNodes.length) return; body.append(...own.slice(0, 400).map((v) => el("li", {}, el("label", {}, el("input", { type: "checkbox", checked: m.values.includes(v.id), onchange: (ev) => mark(ev.target.checked ? { values: [...m.values, v.id], left: again(v.places) } : { values: without(m.values, v.id) }) }), el("span", { className: "v" }, v.value)), goTo(v.places)))); if (own.length > 400) body.append(el("li", {}, `${own.length - 400} more are not listed. The box above marks them all.`)); };
+    if (d.open) fill();
+    d.addEventListener("toggle", () => { if (d.open) { opened.add(k.key); fill(); } else opened.delete(k.key); });
+    box.append(el("div", { className: "kind" }, every, d));
+  }
+  $("phrases").append(...m.phrases.map((p) => el("p", {}, el("span", {}, `${p.text}, ${plural(p.places.length, "place", "places")}`), goTo(p.places), el("button", { type: "button", className: "link", onclick: () => mark({ phrases: without(m.phrases, p) }), attrs: { "aria-label": `Remove the marks for ${p.text}` } }, "Remove"))));
+}
+const goTo = (places) => { const at = [...new Set(places.map((p) => p.page))]; return el("button", { type: "button", className: "link", onclick: () => { page = at[(at.indexOf(page) + 1) % at.length]; draw(); }, attrs: { "aria-label": at.length > 1 ? `Go to the next of ${at.length} pages` : `Go to page ${at[0]}` } }, at.length > 1 ? `${at.length} pages` : `Page ${at[0]}`); };
+
+$("phrase").onsubmit = (ev) => {
+  ev.preventDefault(); const field = $("phrase-text"), text = field.value.trim(); if (!text || current?.state !== "done") return;
+  if (current.marks.phrases.some((p) => squash(p.text) === squash(text))) { field.value = ""; return; }
+  const places = findTerm(current.text, text);
+  if (!places.length) { $("count").textContent = `\u201c${text}\u201d does not occur in the visible text. If you can see it, it is part of a picture, so draw a box over it.`; return; }
+  mark({ phrases: [...current.marks.phrases, { text, places }], left: again(places) }); field.value = "";
+  if (!places.some((p) => p.page === page)) { page = places[0].page; draw(); }
+};
+const undo = () => { const e = current; if (!e?.past.length) return; e.marks = e.past.pop(); listMarks(); paintAreas(); };
+$("undo").onclick = undo;
+$("also").onchange = () => { listMarks(); paintAreas(); };
+$("clear").onclick = () => mark({ drawn: [], values: [], phrases: [], left: [] });
+$("repeat").onclick = () => { const { box } = current.marks.drawn.at(-1), had = new Set(current.marks.drawn.map(key)); mark({ drawn: [...current.marks.drawn, ...Array.from({ length: current.report.file.pages }, (_, i) => ({ page: i + 1, box })).filter((d) => !had.has(key(d)))] }); };
+const pen = (on) => { $("draw").setAttribute("aria-pressed", on); $("sheet").toggleAttribute("data-draw", on && mode === "clean"); };
+$("draw").onclick = () => pen($("draw").getAttribute("aria-pressed") !== "true");
+$("areas").onpointerdown = (e) => {
+  if (e.target !== $("areas") || e.button !== 0 || !e.isPrimary) return;
+  e.preventDefault(); const host = $("areas"), r = host.getBoundingClientRect(), entry = current, at = page;
+  const spot = (q) => [Math.max(0, Math.min(1, (q.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (q.clientY - r.top) / r.height))], a = spot(e);
+  const ghost = el("i"); host.append(ghost); host.setPointerCapture(e.pointerId); let b = null;
+  const stopDrawing = () => { host.onpointermove = host.onpointerup = host.onpointercancel = null; removeEventListener("keydown", onKey); ghost.remove(); };
+  const onKey = (k) => { if (k.key === "Escape") stopDrawing(); };
+  addEventListener("keydown", onKey);
+  host.onpointermove = (q) => { const z = spot(q); b = [Math.min(a[0], z[0]), Math.min(a[1], z[1]), Math.max(a[0], z[0]), Math.max(a[1], z[1])]; place(ghost, b); };
+  host.onpointercancel = stopDrawing;
+  host.onpointerup = () => { stopDrawing(); if (b && entry === current && at === page && (b[2] - b[0]) * r.width > 4 && (b[3] - b[1]) * r.height > 4) mark({ drawn: [...entry.marks.drawn, { page: at, box: b }] }); };
+};
+addEventListener("keydown", (e) => { if (mode === "clean" && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName ?? "")) { e.preventDefault(); undo(); } });
 
 // ---------------------------------------------------------------- saving
 function save(button, name, blob) {
@@ -244,13 +331,18 @@ $("fix").onclick = async (ev) => {
   out.replaceChildren(el("p", {}, "Painting the pages."));
   try {
     await pause();
-    const done = await repair(entry.bytes, env, { dpi: +$("dpi").value, searchable: $("searchable").checked, password: entry.password, extraBoxes: $("also").checked ? openSightings(r) : undefined, onProgress: (p) => { out.firstChild.textContent = `Painting page ${p.page} of ${p.pages}.`; } });
+    const own = areas(entry), left = new Set(entry.marks.left), whole = (p) => p.places.every((q) => !left.has(key(q)));
+    const extra = toBoxes(own, $("also").checked ? openSightings(r) : new Map());
+    // The copy is searched for every value that was marked throughout.
+    const gone = [...(entry.values ?? []).filter((v) => entry.marks.values.includes(v.id) && whole(v)).map((v) => v.value), ...entry.marks.phrases.filter(whole).map((p) => p.text)].filter((t) => squash(t).length > 5);
+    const done = await repair(entry.bytes, env, { dpi: +$("dpi").value, searchable: $("searchable").checked, password: entry.password, extraBoxes: extra, onProgress: (p) => { out.firstChild.textContent = `Painting page ${p.page} of ${p.pages}.`; } });
     out.firstChild.textContent = "Examining the clean copy.";
-    const after = await audit(done.bytes, env, { terms: terms(), name: entry.name.replace(/^Sample: /, "").replace(/\.pdf$/i, "") + "-clean.pdf" });
+    const after = await audit(done.bytes, env, { terms: [...new Set([...terms(), ...gone])], name: entry.name.replace(/^Sample: /, "").replace(/\.pdf$/i, "") + "-clean.pdf" });
     if (current !== entry) return;
     const s = after.summary, blob = new Blob([done.bytes], { type: "application/pdf" });
     out.replaceChildren(el("div", { className: "out" }, el("h2", {}, s.exposed ? `${plural(s.exposed, "item", "items")} still to deal with` : "The clean copy is ready"),
-      el("p", {}, s.exposed ? "The copy still shows covered values or search terms in plain sight. Tick the option above, or edit the original." : `The original had ${plural(r.summary.exposed, "recoverable item", "recoverable items")} and ${r.summary.review} to review. The copy was examined the same way and has ${s.exposed} and ${s.review}.`),
+      el("p", {}, s.exposed ? "The copy still shows covered values, search terms or marked words in plain sight. Draw boxes over them, or tick the option above." : `The original had ${plural(r.summary.exposed, "recoverable item", "recoverable items")} and ${r.summary.review} to review. The copy was examined the same way and has ${s.exposed} and ${s.review}.`),
+      own.length ? el("p", {}, `${plural(own.length, "marked area was", "marked areas were")} painted black. The words beneath are not in the copy.`) : null,
       el("p", {}, `${after.file.pages === 1 ? "One page" : `${after.file.pages} pages`}, ${(after.file.bytes / 1048576).toFixed(1)} MB. Look through it before you send it.`),
       el("button", { type: "button", className: "btn main", onclick: (e) => save(e.target, after.file.name, blob) }, "Save the clean copy")));
   } catch (e) { out.replaceChildren(el("p", {}, `The clean copy could not be written: ${e.message}`)); }
@@ -258,8 +350,15 @@ $("fix").onclick = async (ev) => {
 };
 
 // ---------------------------------------------------------------- controls
+let kept = 0;
 const tabs = ["findings", "terms", "checks", "clean"];
-function tab(name) { for (const t of tabs) { const on = t === name; $(t).hidden = !on; $(`t-${t}`).setAttribute("aria-selected", on); $(`t-${t}`).tabIndex = on ? 0 : -1; } }
+function tab(name) {
+  const before = mode; mode = name; const red = name === "clean";
+  $("pen").hidden = !red; $("sheet").toggleAttribute("data-redact", red); document.querySelector("label.lift").hidden = red;
+  if (red && before !== "clean") { kept = revealed; lift(0); } else if (!red && before === "clean") lift(kept);
+  pen($("draw").getAttribute("aria-pressed") === "true"); $(`t-${name}`).scrollIntoView({ block: "nearest", inline: "nearest" });
+  for (const t of tabs) { const on = t === name; $(t).hidden = !on; $(`t-${t}`).setAttribute("aria-selected", on); $(`t-${t}`).tabIndex = on ? 0 : -1; }
+}
 tabs.forEach((t, i) => { $(`t-${t}`).onclick = () => tab(t); $(`t-${t}`).onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; tab(n); $(`t-${n}`).focus(); } }; });
 $("file").onchange = (e) => { openFiles(e.target.files); e.target.value = ""; };
 $("sample").onclick = openSample;
@@ -275,4 +374,5 @@ addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; $("drop").h
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => { e.preventDefault(); depth = 0; $("drop").hidden = true; if (e.dataTransfer.files.length) openFiles(e.dataTransfer.files); });
 let width = 0, timer; new ResizeObserver(() => { const w = $("sheet").clientWidth; if (Math.abs(w - width) > 40) { width = w; clearTimeout(timer); timer = setTimeout(draw, 200); } }).observe($("sheet"));
+if (!matchMedia("(pointer: fine)").matches) pen(false);   // on a touch screen, dragging scrolls until drawing is switched on
 lift(0); openSample();

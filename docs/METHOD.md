@@ -24,6 +24,12 @@ A save counts as separate only if the file, cut at that point, holds its own set
 
 When text is properly removed, the gap it leaves can still identify it. Bland, Iyer and Levchenko studied this in *Story Beyond the Eye: Glyph Positions Break PDF Text Redaction* (PoPETs 2023). Undertext reports a box when it sits in a line of text, fits the gap closely and is short enough to hold a few words. It does not try to guess the missing words.
 
+## Values and phrases to black out
+
+Recognition works on text that passed the visibility test. Pieces of text on the same line are joined first, so a label such as "Account" and a number in the next column are read together. Patterns propose values, and check digits confirm payment cards, IBANs and routing numbers. Account, medical record, passport and license numbers have no fixed form, so they are recognized only next to wording that introduces them. Dates and money amounts are listed but are not part of the general selection, because most documents are full of them.
+
+A phrase is matched without regard to case, accents, spacing or punctuation. If the first words end one line and the rest begin the next, both parts are marked.
+
 ## Clean copies
 
-Each page is painted at the chosen resolution, redaction marks are filled with solid black, and a new file is assembled from those pictures alone. With the searchable option, words that passed the visibility test and do not touch a covered area are added as an invisible text layer. The result is then examined like any other file.
+Each page is painted at the chosen resolution, redaction marks and the areas you marked are filled with solid black, and a new file is assembled from those pictures alone. With the searchable option, words that passed the visibility test and do not touch a black area are added one by one as an invisible text layer. The result is then examined like any other file and searched for the values and phrases that were marked.

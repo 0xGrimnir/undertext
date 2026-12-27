@@ -5,7 +5,7 @@ import { openPage, examinePage } from "./page.js";
 import { classify, contains, squash, fold } from "./patterns.js";
 import { CHECKS, order } from "./checks.js";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 const MAX_REVISIONS = 12;
 
 async function digest(bytes) {
@@ -42,7 +42,7 @@ export function openSightings(report) {
   return out;
 }
 
-export async function audit(bytes, env, { password, terms = [], onProgress = () => {}, signal, name = null } = {}) {
+export async function audit(bytes, env, { password, terms = [], onProgress = () => {}, onPage = () => {}, signal, name = null } = {}) {
   const { pdfjs, canvasFactory, documentOptions = {} } = env;
   const started = Date.now(), findings = [], coverage = {}, limits = [];
   const stop = () => { if (signal?.aborted) throw new DOMException("The examination was cancelled.", "AbortError"); };
@@ -72,6 +72,7 @@ export async function audit(bytes, env, { password, terms = [], onProgress = () 
       const r = await examinePage(view, { redactQuads: quads });
       for (const f of r.findings) findings.push({ ...f, page: n });
       pages.push({ page: n, ...r, findings: undefined });
+      onPage(n, r.visibleLines);
       if (r.notes.includes("too-many-shapes")) limits.push(`Page ${n} has too many shapes to lift one by one, so covered pictures were not checked there.`);
       page.cleanup();
     } catch (e) { if (e.name === "AbortError") throw e; failed++; pages.push({ page: n, error: e.message, visibleText: "", allText: "" }); limits.push(`Page ${n} could not be examined: ${e.message}`); }

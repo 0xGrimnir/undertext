@@ -1,6 +1,6 @@
 # Undertext
 
-Undertext examines redacted PDF files and reports the content they still give away. It can also write a clean copy in which that content no longer exists. The name comes from manuscript studies, where the undertext is the erased writing that can still be read beneath a later one.
+Undertext examines redacted PDF files and reports the content they still give away. It also lets you mark your own redactions, and it writes a clean copy in which the hidden and the marked content no longer exist. The name comes from manuscript studies, where the undertext is the erased writing that can still be read beneath a later one.
 
 The project site is [0xgrimnir.github.io/undertext](https://0xgrimnir.github.io/undertext/).
 
@@ -13,7 +13,24 @@ Open **[0xgrimnir.github.io/undertext/undertext.html](https://0xgrimnir.github.i
 - Drag the red divider, or use the **Lift the covers** slider, to compare the page as printed with the page as stored.
 - Select a finding to see where it is, what hides it and how to deal with it. When a file contains an earlier save, selecting that finding shows the earlier page.
 - Enter names or numbers under **Search terms** to find every place in the file where they occur.
-- Choose **Clean copy** to write a repaired file. The copy is examined in the same way before you save it.
+- Open **Redact** to mark what should be blacked out. The next section describes it.
+
+## Redact a file
+
+Under **Redact** you can mark areas in three ways, and you can undo each step.
+
+- Drag across the page to draw a box. A drawn box can be repeated on every page, which suits headers and case numbers.
+- Tick the values that Undertext recognized in the visible text. It knows Social Security, taxpayer, employer, payment card, IBAN, routing, account, medical record, passport, license, telephone and IP numbers, email addresses, birth dates, other dates and money amounts.
+- Enter a name or phrase to mark every place where it is visible, including places where it continues on the next line.
+
+Then write a clean copy. The marked areas are painted solid black, and the words beneath them are left out of the new file. The copy is examined in the same way as the original, and it is searched for the values and phrases you marked, before you save it. The original is never changed.
+
+## Install it as a browser extension
+
+The extension puts the same application behind a toolbar button. It asks for no permissions, so it cannot read the pages you visit.
+
+- **Chrome, Edge and other Chromium browsers:** unpack [undertext-chrome.zip](docs/undertext-chrome.zip), open `chrome://extensions`, switch on **Developer mode**, choose **Load unpacked** and select the folder.
+- **Firefox 140 or later:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select [undertext-firefox.zip](docs/undertext-firefox.zip). Firefox removes a temporary add-on when it closes.
 
 ## Use it from the command line
 
@@ -24,10 +41,11 @@ npm install
 node cli/undertext.js filing.pdf
 node cli/undertext.js filing.pdf --term "Mary Major" --json
 node cli/undertext.js filing.pdf --fix filing-clean.pdf --cover-visible --searchable
+node cli/undertext.js filing.pdf --fix filing-clean.pdf --redact ssn,phone,email --redact-term "Mary Major"
 node cli/undertext.js ./outgoing --fail-on review
 ```
 
-Recovered values are masked in the output unless you add `--reveal`. The exit status is 0 when nothing was found at the chosen level, 1 when something was found, and 2 when a file could not be examined or some checks did not run, so the command can guard a release step.
+`--redact` takes a list of value kinds, or `all`, and `--help` names them. Recovered values are masked in the output unless you add `--reveal`. The exit status is 0 when nothing was found at the chosen level, 1 when something was found, and 2 when a file could not be examined or some checks did not run, so the command can guard a release step.
 
 ## What it checks
 
@@ -63,6 +81,7 @@ Each page is painted twice, once as a reader sees it and once with its text with
 ## Limits
 
 - Legible words inside a scanned picture are not read, because Undertext does not perform text recognition. Look at every page before release.
+- Recognition of values follows known forms. It misses values in other forms and values that are split across two lines, so read the pages as well.
 - A black box that was burned into a scan is not measured, so a tight box in a scan is not reported.
 - In an encrypted file, leftover objects, tags, thumbnails and photograph metadata cannot be examined. The report says so, and the exit status reflects it.
 - A clean copy keeps the size and position of each box. For a short name, a close-fitting box can still narrow the possibilities. Widen the box in the original if that matters.
@@ -73,7 +92,8 @@ Each page is painted twice, once as a reader sees it and once with its text with
 
 ```sh
 npm test            # examines the 43 files in test/corpus and repairs the failing ones
-npm run build       # writes docs/undertext.html
+npm run build       # writes docs/undertext.html and the two extension files
+node tools/build.mjs out         # also leaves the unpacked extensions in the folder "out"
 node tools/make_figures.mjs     # redraws the pictures on the project site
 python3 tools/make_corpus.py    # rebuilds the test files (needs pikepdf, Pillow and qpdf)
 ```

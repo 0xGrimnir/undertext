@@ -1,6 +1,6 @@
 {
   "name": "undertext",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Finds content that redacted PDF files still give away, and writes clean copies. Runs entirely on your own computer.",
   "type": "module",
   "license": "Apache-2.0",
@@ -24,6 +24,7 @@
   "exports": {
     ".": "./src/audit.js",
     "./repair": "./src/repair.js",
+    "./redact": "./src/redact.js",
     "./report": "./src/report.js",
     "./node": "./src/node.js"
   },

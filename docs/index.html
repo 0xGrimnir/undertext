@@ -22,11 +22,11 @@
 <div class="first">
   <header>
     <p class="name">Undertext</p>
-    <nav aria-label="Site"><a href="#method">Method</a><a href="#checks">Checks</a><a href="#limits">Limits</a><a href="https://github.com/0xGrimnir/undertext">Source</a></nav>
+    <nav aria-label="Site"><a href="#method">Method</a><a href="#checks">Checks</a><a href="#redact">Redact</a><a href="#limits">Limits</a><a href="https://github.com/0xGrimnir/undertext">Source</a></nav>
   </header>
   <div class="lead">
     <h1>This memo was redacted. Drag the red line to read what is still in the file.</h1>
-    <p>Undertext examines PDF files for content that a redaction hid but did not remove. It then writes a clean copy in which that content no longer exists.</p>
+    <p>Undertext examines PDF files for content that a redaction hid but did not remove. You can mark further redactions yourself, and Undertext writes a clean copy in which none of that content exists.</p>
     <p class="go"><a class="btn" href="undertext.html">Open the tool</a><a class="btn line" href="undertext.html" download="undertext.html">Download it, 4.5 MB</a></p>
     <p class="fine">It is one HTML page that works offline. The browser is instructed to block every connection the page could make, so a file you open stays on your computer.</p>
   </div>
@@ -87,18 +87,31 @@
     <p class="terms">You can also enter the names and numbers that must not be in the file. Undertext searches for them in every one of these places.</p>
   </section>
 
+  <section id="redact">
+    <h2>Mark what else must go, and write a copy without it</h2>
+    <div class="work">
+      <figure><img src="figures/redact.webp" width="1600" height="1000" alt="The Redact panel beside the fictional memorandum. A telephone number, a name and a drawn area are marked, and the recognized values are listed with check boxes." loading="lazy"><figcaption>Marked areas stay see-through until the clean copy is written, so you can check them.</figcaption></figure>
+      <div>
+        <p>Draw boxes on the page, tick the values that Undertext recognized, or enter a name to mark every place where it is visible. It recognizes fifteen kinds of value, including Social Security, card and account numbers.</p>
+        <p>The clean copy paints the marked areas black and leaves out the words beneath them. Undertext then searches the copy for what you marked before you save it. The copy is free, and your original is never changed.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="use">
-    <h2>Use it in a browser or in a release script</h2>
+    <h2>Use it as a page, an extension or a command</h2>
     <div class="cols">
       <div>
         <p>Drop one or more PDFs on the page. Each finding shows where the content is, what hides it and how to deal with it. Reports mask the recovered values, so they can be shared.</p>
-        <p>A clean copy repaints every page and carries nothing else over. It is examined in the same way before you save it.</p>
+        <p>The browser extension puts the same tool behind a toolbar button. It asks for no permissions, so it cannot read the pages you visit. The <a href="https://github.com/0xGrimnir/undertext#install-it-as-a-browser-extension">instructions</a> explain how to load it.</p>
+        <p class="files"><a href="undertext-chrome.zip" download>Extension for Chrome and Edge</a><a href="undertext-firefox.zip" download>Extension for Firefox</a></p>
       </div>
       <div>
         <pre><code>git clone https://github.com/0xGrimnir/undertext
 cd undertext &amp;&amp; npm install
 node cli/undertext.js filing.pdf \
-  --term "Mary Major" --fix filing-clean.pdf</code></pre>
+  --redact ssn,phone --redact-term "Mary Major" \
+  --fix filing-clean.pdf</code></pre>
         <p>The command line version needs Node.js 22.13 or later. Its exit status tells a script whether to stop a release.</p>
       </div>
     </div>

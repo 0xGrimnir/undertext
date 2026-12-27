@@ -45,6 +45,11 @@ section>h2{padding-right:max(0px,28%)}
 .strips figure{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:center;border-top:1px solid var(--rule);padding-top:26px}
 .strips figcaption{font-size:17px;line-height:1.4}
 .after{margin-top:34px}
+.work{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px clamp(32px,4vw,64px);align-items:end}
+.work img{border:1px solid var(--rule)}.work figcaption{font-size:16px;color:var(--soft);padding-top:12px}
+.work p+p{margin-top:16px}
+.files{display:flex;flex-wrap:wrap;gap:4px 24px}.files a{padding:8px 0}
+#use{border-top:1px solid var(--rule)}
 #checks{background:var(--desk)}
 .lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px clamp(32px,5vw,88px)}
 h3{font-size:24px;font-weight:600;line-height:1.2;border-top:5px solid var(--ink);padding:14px 0 16px}
@@ -57,7 +62,7 @@ pre+p{margin-top:18px}
 #limits{border-top:1px solid var(--rule)}
 footer{background:var(--ink);color:#fff;padding:52px var(--pad) 60px;display:grid;grid-template-columns:1.25fr 1.25fr .8fr;gap:32px clamp(32px,5vw,88px);font-size:17px;line-height:1.5}
 footer .name{margin-bottom:8px}footer p{max-width:44ch}
-@media(max-width:980px){.first{display:block;min-height:0}.lead{padding-top:44px;padding-bottom:40px}.desk{padding-top:56px}h1{font-size:clamp(34px,6.4vw,50px)}section>h2{padding-right:0}#checks .terms{padding-right:0}.lists{grid-template-columns:minmax(0,1fr)}footer{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:980px){.work{grid-template-columns:minmax(0,1fr)}.first{display:block;min-height:0}.lead{padding-top:44px;padding-bottom:40px}.desk{padding-top:56px}h1{font-size:clamp(34px,6.4vw,50px)}section>h2{padding-right:0}#checks .terms{padding-right:0}.lists{grid-template-columns:minmax(0,1fr)}footer{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){body{font-size:17px}.cols{grid-template-columns:minmax(0,1fr)}.strips figure{grid-template-columns:minmax(0,1fr);gap:12px}.strips figure{overflow:hidden}.strips img{width:150%;max-width:none}#sheet{aspect-ratio:1/1.12;overflow:clip;overflow-clip-margin:34px;overflow:visible}#sheet>img,.stored img{width:100%;height:100%;object-fit:cover;object-position:0 0}dl{grid-template-columns:minmax(0,1fr)}dd{border:0;padding-top:0}dt{padding-bottom:2px}pre{font-size:13px;padding:18px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .id{white-space:nowrap}

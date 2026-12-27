@@ -45,14 +45,15 @@ export async function repair(bytes, env, { dpi = 200, searchable = false, passwo
       const small = await openPage(page, pdfjs, canvasFactory, { ocConfig: oc }); small.oc = oc;
       const seen = await examinePage(small, { redactQuads: [] });
       const key = np.node.newFontDictionary("Text", font.ref), ops = [op("BT"), op("Tr", 3)];
-      for (const v of seen.visibleBoxes) {
+      // Words are placed one by one, so a black area removes only the words it touches.
+      for (const run of seen.visibleBoxes) for (const [i, v] of run.words.entries()) {
         const box = [v.box[0] * view.w, v.box[1] * view.h, v.box[2] * view.w, v.box[3] * view.h];
-        if (black.some((b) => Math.min(b[2], box[2]) > Math.max(b[0], box[0]) && Math.min(b[3], box[3]) > Math.max(b[1], box[1]))) { dropped++; continue; }
+        if (black.some((b) => Math.min(b[2], box[2]) > Math.max(b[0], box[0]) && Math.min(b[3], box[3]) - Math.max(b[1], box[1]) > (box[3] - box[1]) * 0.2)) { dropped++; continue; }
         const text = [...v.text].filter((c) => { try { font.encodeText(c); return true; } catch { return false; } }).join("");
         if (!text.trim()) continue;
         const h = (v.box[3] - v.box[1]) * H, size = Math.max(1, h * 0.85), w = font.widthOfTextAtSize(text, size);
         if (h > (v.box[2] - v.box[0]) * W * 3 && text.length > 3) continue;              // vertical runs are left to the picture
-        ops.push(op("Tz", Math.max(5, Math.min(400, (((v.box[2] - v.box[0]) * W) / Math.max(w, 0.01)) * 100))), op("Tf", key, size), op("Tm", 1, 0, 0, 1, v.box[0] * W, H - v.box[3] * H + h * 0.2), op("Tj", font.encodeText(text)));
+        ops.push(op("Tz", Math.max(5, Math.min(400, (((v.box[2] - v.box[0]) * W) / Math.max(w, 0.01)) * 100))), op("Tf", key, size), op("Tm", 1, 0, 0, 1, v.box[0] * W, H - v.box[3] * H + h * 0.2), op("Tj", font.encodeText(i < run.words.length - 1 ? `${text} ` : text)));
       }
       ops.push(op("ET")); np.pushOperators(...ops);
     }
@@ -62,5 +63,5 @@ export async function repair(bytes, env, { dpi = 200, searchable = false, passwo
   await doc.loadingTask.destroy();
   out.context.trailerInfo.Info = undefined;
   out.catalog.delete(PDFName.of("Metadata"));
-  return { bytes: await out.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false }), droppedLines: dropped };
+  return { bytes: await out.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false }), droppedWords: dropped };
 }

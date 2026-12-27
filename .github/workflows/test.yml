@@ -20,5 +20,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: The published page matches the source
-        run: git diff --exit-code -- docs/undertext.html
+      - name: The published page and extensions match the source
+        run: git diff --exit-code -- docs/undertext.html docs/undertext-chrome.zip docs/undertext-firefox.zip

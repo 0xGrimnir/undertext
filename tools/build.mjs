@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Builds docs/undertext.html: the whole application in one file.
+// Builds docs/undertext.html, which is the whole application in one file, and
+// the browser extensions, which hold the same application as separate files.
+//   node tools/build.mjs [folder]    also leaves the unpacked extensions in that folder
 import { build } from "esbuild";
 import { zipSync } from "fflate";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 const P = "node_modules/pdfjs-dist/", files = {};
 for (const d of ["cmaps", "standard_fonts"]) for (const f of readdirSync(P + d)) if (/\.(bcmap|pfb|ttf)$/.test(f)) files[f] = readFileSync(`${P}${d}/${f}`);
 for (const f of ["jbig2.wasm", "openjpeg.wasm", "qcms_bg.wasm"]) files[f] = readFileSync(`${P}wasm/${f}`);
-const packed = Buffer.from(zipSync(files, { level: 9, mtime: new Date(2026, 0, 1, 12) })).toString("base64"), sample = readFileSync("web/sample.pdf").toString("base64");
+const stamp = new Date(2026, 0, 1, 12);
+const packed = Buffer.from(zipSync(files, { level: 9, mtime: stamp })).toString("base64"), sample = readFileSync("web/sample.pdf").toString("base64");
 const out = await build({
   entryPoints: ["web/app.js"], bundle: true, format: "iife", minify: true, write: false, target: "es2022", legalComments: "inline", charset: "utf8", loader: { ".mjs": "js" },
   external: ["node:*", "fs", "module", "url", "path"], define: { "import.meta.url": '""' }, logLevel: "error",
@@ -22,3 +25,24 @@ const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'no
 const page = (guard) => readFileSync("web/index.html", "utf8").replace("<!--CSP-->", () => guard).replace("/*CSS*/", () => css).replace("<!--JS-->", () => `<script>${js}</script>`);
 writeFileSync("docs/undertext.html", page(csp));
 console.log(`docs/undertext.html ${(page(csp).length / 1048576).toFixed(1)} MB`);
+
+// The extensions ask for no permissions. An extension page may not hold inline
+// scripts, so the script and the styles are files of their own.
+const { version, description } = JSON.parse(readFileSync("package.json", "utf8")), text = (s) => new TextEncoder().encode(s);
+const icons = Object.fromEntries([16, 32, 48, 128].map((n) => [n, `icons/${n}.png`]));
+const manifest = (own) => ({
+  manifest_version: 3, name: "Undertext", version, description, homepage_url: "https://github.com/0xGrimnir/undertext", icons,
+  action: { default_title: "Open Undertext", default_icon: icons },
+  content_security_policy: { extension_pages: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" }, ...own,
+});
+const kinds = {
+  chrome: { minimum_chrome_version: "120", background: { service_worker: "open.js" } },
+  firefox: { background: { scripts: ["open.js"] }, browser_specific_settings: { gecko: { id: "undertext@0xgrimnir.github.io", strict_min_version: "140.0", data_collection_permissions: { required: ["none"] } }, gecko_android: { strict_min_version: "142.0" } } },
+};
+const shell = readFileSync("web/index.html", "utf8").replace("<!--CSP-->\n", "").replace("<style>/*CSS*/</style>", '<link rel="stylesheet" href="undertext.css">').replace("<!--JS-->", '<script src="undertext.js"></script>');
+for (const [kind, own] of Object.entries(kinds)) {
+  const set = { "manifest.json": text(`${JSON.stringify(manifest(own), null, 2)}\n`), "undertext.html": text(shell), "undertext.css": text(css), "undertext.js": text(js), "open.js": readFileSync("extension/open.js"), LICENSE: readFileSync("LICENSE"), NOTICE: readFileSync("NOTICE"), "THIRD-PARTY.md": readFileSync("THIRD-PARTY.md"), ...Object.fromEntries(Object.values(icons).map((f) => [f, readFileSync(`extension/${f}`)])) };
+  const zip = zipSync(Object.fromEntries(Object.entries(set).map(([k, v]) => [k, new Uint8Array(v)])), { level: 9, mtime: stamp });
+  writeFileSync(`docs/undertext-${kind}.zip`, zip); console.log(`docs/undertext-${kind}.zip ${(zip.length / 1048576).toFixed(1)} MB`);
+  if (process.argv[2]) for (const [k, v] of Object.entries(set)) { mkdirSync(`${process.argv[2]}/${kind}/icons`, { recursive: true }); writeFileSync(`${process.argv[2]}/${kind}/${k}`, v); }
+}

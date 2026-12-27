@@ -251,6 +251,31 @@ export function layerise(glyphs) {
   return max + 1;
 }
 
+const level = (g) => g.end && Math.abs(g.end[1] - g.base[1]) < 0.5;
+
+function words(glyphs) {
+  const out = []; let cur = null, prev = null;
+  for (const g of glyphs) {
+    if (g.space) { cur = null; prev = null; continue; }
+    if (prev && level(g) && g.base[0] - prev.end[0] > g.em * 0.2) cur = null;
+    if (!cur) out.push(cur = { text: "", box: g.box });
+    cur.text += g.ch; cur.box = union(cur.box, g.box); prev = level(g) ? g : null;
+  }
+  return out;
+}
+
+// Joins runs that share a line, so that a label and its value are read
+// together even when a wide gap separates them.
+function rows(list) {
+  const out = [], mid = (r) => (r.box[1] + r.box[3]) / 2;
+  for (const r of [...list].sort((a, b) => mid(a) - mid(b))) {
+    const g = r.glyphs.find((q) => !q.space), last = out.at(-1);
+    if (g && level(g) && last?.flat && Math.abs(mid(last.parts.at(-1)) - mid(r)) < g.em * 0.35) last.parts.push(r);
+    else out.push({ flat: !!(g && level(g)), parts: [r] });
+  }
+  return out.map(({ parts }) => { parts.sort((a, b) => a.box[0] - b.box[0]); return { text: parts.map((r) => r.text).join(" "), box: parts.map((r) => r.box).reduce(union), glyphs: parts.flatMap((r) => r.glyphs), parts }; });
+}
+
 // Boxes around each occurrence of a term inside one run of characters.
 function locate(glyphs, term) {
   const chars = [], t = squash(term), out = [];
@@ -260,6 +285,10 @@ function locate(glyphs, term) {
   for (let i = s.indexOf(t); i >= 0; i = s.indexOf(t, i + t.length)) {
     const own = chars.slice(i, i + t.length).map((c) => c[1]);
     if (t.length < 6 && !/^\d+$/.test(t)) { const a = glyphs[glyphs.indexOf(own[0]) - 1], z = glyphs[glyphs.indexOf(own.at(-1)) + 1]; if ([a, z].some((g) => g && /[\p{L}\p{N}]/u.test(g.ch) && Math.abs(g.box[1] - own[0].box[1]) < g.em * 0.5 && Math.min(Math.abs(g.box[2] - own[0].box[0]), Math.abs(g.box[0] - own.at(-1).box[2])) < g.em * 0.15)) continue; }
+    // Signs such as "(" or "$" belong to the value when the term includes them.
+    for (const [edge, step, signs] of [[own[0], -1, [...term.trim().match(/^[^\p{L}\p{N}]*/u)[0].replace(/\s/g, "")].reverse()], [own.at(-1), 1, [...term.trim().match(/[^\p{L}\p{N}]*$/u)[0].replace(/\s/g, "")]]]) {
+      let k = glyphs.indexOf(edge); for (const c of signs) { const g = glyphs[k += step]; if (g?.ch !== c) break; own.push(g); }
+    }
     out.push(own.map((g) => g.box).reduce(union));
   }
   return out;
@@ -459,8 +488,9 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
   const visibleRuns = runs(glyphs.filter((g) => g.visible && !g.outside));
   const visibleText = visibleRuns.map((r) => r.text).join("\n");
   const allText = runs(glyphs).map((r) => r.text).join("\n");
-  const visibleBoxes = visibleRuns.map((r) => ({ text: r.text, box: norm(r.box), find: (term) => locate(r.glyphs, term).map(norm) }));
+  const visibleBoxes = visibleRuns.map((r) => ({ text: r.text, box: norm(r.box), words: words(r.glyphs).map((w) => ({ text: w.text, box: norm(w.box) })), find: (term) => locate(r.glyphs, term).map(norm) }));
+  const visibleLines = rows(visibleRuns).map((r) => ({ text: r.text, box: norm(r.box), find: (term) => locate(r.glyphs, term).map(norm), parts: r.parts.map((q) => visibleBoxes[visibleRuns.indexOf(q)]) }));
   for (const f of findings) { f.text = f.run?.text?.replace(/^[\s,;:]+|[\s,;:]+$/g, "") ?? null; f.bbox = toPdf(f.box); f.view = (f.boxes ?? [f.box]).map(norm); f.glyphBox = f.run && f.run.box ? norm(f.run.box) : null; f.liftOps = f.cover ? [f.cover.op] : []; delete f.run; delete f.cover; delete f.box; delete f.boxes; }
-  return { findings, visibleText, allText, visibleBoxes, notes, ocrChars, characters: glyphs.filter((g) => !g.space).length, shapes: shapes.length, images: images.length, width: raw(view)[0], height: raw(view)[1] };
+  return { findings, visibleText, allText, visibleBoxes, visibleLines, notes, ocrChars, characters: glyphs.filter((g) => !g.space).length, shapes: shapes.length, images: images.length, width: raw(view)[0], height: raw(view)[1] };
 }
 const raw = (v) => [v.w / v.scale, v.h / v.scale];

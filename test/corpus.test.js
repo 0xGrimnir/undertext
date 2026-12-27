@@ -3,9 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { audit, openSightings } from "../src/audit.js";
+import { findTerm, findValues, toBoxes } from "../src/redact.js";
 import { repair } from "../src/repair.js";
 import { shareable, toMarkdown } from "../src/report.js";
-import { classify, mask, contains } from "../src/patterns.js";
+import { classify, mask, contains, values } from "../src/patterns.js";
 import { env } from "../src/node.js";
 
 env.encode = async (c, kind) => new Uint8Array(await c.encode(kind));
@@ -34,7 +35,7 @@ test("a searchable copy keeps visible words and drops covered ones", async () =>
   const fixed = await repair(load("leak-01-black-boxes"), env, { dpi: 100, searchable: true });
   const doc = await env.pdfjs.getDocument({ ...env.documentOptions, data: fixed.bytes, verbosity: 0 }).promise;
   const text = (await (await doc.getPage(1)).getTextContent()).items.map((i) => i.str).join(" ");
-  assert.match(text, /NOTICE OF PAYMENT/); assert.doesNotMatch(text, SECRET);
+  assert.match(text, /NOTICE\s+OF\s+PAYMENT/); assert.doesNotMatch(text, SECRET);
 });
 
 test("listed terms are found in every part of the file", async () => {
@@ -67,4 +68,42 @@ test("values are recognized by their check digits", () => {
 test("a locked file asks for its password and a damaged one is refused", async () => {
   await assert.rejects(audit(new Uint8Array([37, 80, 68, 70]), env));
   await assert.rejects(audit(new Uint8Array(), env), /empty/);
+});
+
+test("sensitive values are found by kind, once each", () => {
+  const got = (s) => values(s).map((v) => `${v.key}:${v.value}`);
+  assert.deepEqual(got("SSN: 123456789 and SSN 123-45-6789"), ["ssn:123456789", "ssn:123-45-6789"]);
+  assert.deepEqual(got("DOB: 04/12/1980, seen on 05/01/2026"), ["birth:04/12/1980", "date:05/01/2026"]);
+  assert.deepEqual(got("Account no. 4000 1234 56, opened by jane@example.org"), ["account:4000 1234 56", "email:jane@example.org"]);
+  assert.deepEqual(got("Call (202) 555-0142 or +44 20 7946 0958"), ["phone:(202) 555-0142", "phone:+44 20 7946 0958"]);
+  assert.deepEqual(got("MRN 00482913, passport number X1234567"), ["record:00482913", "identity:X1234567"]);
+  assert.deepEqual(got("Host 192.0.2.44, build 1.2.3.400"), ["ip:192.0.2.44"]);
+  assert.deepEqual(got("See section 12 of account rules, page 40"), []);
+});
+
+test("chosen values and names are blacked out, and their neighbors stay", async () => {
+  const bytes = new Uint8Array(readFileSync(new URL("../web/sample.pdf", import.meta.url))), text = new Map();
+  await audit(bytes, env, { onPage: (n, lines) => text.set(n, lines) });
+  const phone = findValues(text).filter((v) => v.key === "phone");
+  assert.deepEqual(phone.map((v) => [v.value, v.places.length]), [["(202) 555-0142", 1]]);
+  const name = findTerm(text, "J. Stiles"); assert.equal(name.length, 1);
+  assert.deepEqual(findTerm(text, "Jane Roe"), [], "covered text is not in plain sight");
+  const read = async (extraBoxes) => { const fixed = await repair(bytes, env, { dpi: 100, searchable: true, extraBoxes }); const doc = await env.pdfjs.getDocument({ ...env.documentOptions, data: fixed.bytes, verbosity: 0 }).promise; return (await (await doc.getPage(1)).getTextContent()).items.map((i) => i.str).join("").replace(/\s+/g, " "); };
+  assert.match(await read(new Map()), /555-0142.*Stiles/);
+  const after = await read(toBoxes([...phone[0].places, ...name]));
+  assert.doesNotMatch(after, /555-0142|Stiles/); assert.match(after, /note taker/); assert.match(after, /Direct line/);
+});
+
+test("a phrase that continues on the next line is found on both", async () => {
+  const { PDFDocument, StandardFonts } = await import("pdf-lib");
+  const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.TimesRoman), p = d.addPage([400, 300]);
+  p.drawText("The committee then heard from Richard", { x: 40, y: 240, size: 12, font: f });
+  p.drawText("Miles, who called +1 202 555 0143 (twice).", { x: 40, y: 225, size: 12, font: f });
+  p.drawText("Miles of road were surveyed.", { x: 40, y: 120, size: 12, font: f });
+  const text = new Map(); await audit(await d.save(), env, { onPage: (n, lines) => text.set(n, lines) });
+  const at = findTerm(text, "Richard Miles"); assert.equal(at.length, 2);
+  assert.ok(at[0].box[0] > 0.4 && at[1].box[0] < 0.12 && at[1].box[1] < 0.3);
+  assert.equal(findTerm(text, "Miles").length, 2);
+  assert.equal(findTerm(text, "Mile").length, 0, "part of a short word is not a match");
+  assert.deepEqual(findValues(text).map((v) => v.value), ["+1 202 555 0143"]);
 });
