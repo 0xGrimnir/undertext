@@ -241,5 +241,24 @@
       "covered-text"
     ],
     "note": "A short answer in black type on a black highlight"
+  },
+  "leak-35-scan-names-again": {
+    "expect": [
+      "covered-graphics",
+      "visible-elsewhere"
+    ],
+    "note": "A name is covered once in a scan and legible further down in the same scan"
+  },
+  "clean-10-worn-scan": {
+    "expect": [],
+    "note": "A grainy, slightly crooked scan without a text layer"
+  },
+  "clean-11-sideways-scan": {
+    "expect": [],
+    "note": "A scan that lies on its side"
+  },
+  "clean-12-outlined-lettering": {
+    "expect": [],
+    "note": "Lettering stored as shapes rather than text"
   }
 }

@@ -5,8 +5,9 @@ import { openPage, examinePage } from "./page.js";
 import { classify, contains, squash, fold } from "./patterns.js";
 import { CHECKS, order } from "./checks.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const MAX_REVISIONS = 12;
+const OPEN = ["Visible page text", "Words in a picture"];            // places a reader can see
 
 async function digest(bytes) {
   const h = await globalThis.crypto.subtle.digest("SHA-256", bytes);
@@ -38,11 +39,11 @@ function vanished(p, q) {
 // listed terms and values that were covered in one place only.
 export function openSightings(report) {
   const out = new Map();
-  for (const f of report.findings) if (f.page && f.view?.length && (f.check === "visible-elsewhere" || (f.check === "term-present" && f.where === "Visible page text"))) out.set(f.page, [...(out.get(f.page) ?? []), ...f.view]);
+  for (const f of report.findings) if (f.page && f.view?.length && (f.check === "visible-elsewhere" || (f.check === "term-present" && OPEN.includes(f.where)))) out.set(f.page, [...(out.get(f.page) ?? []), ...f.view]);
   return out;
 }
 
-export async function audit(bytes, env, { password, terms = [], onProgress = () => {}, onPage = () => {}, signal, name = null } = {}) {
+export async function audit(bytes, env, { password, terms = [], onProgress = () => {}, onPage = () => {}, readPictures = true, signal, name = null } = {}) {
   const { pdfjs, canvasFactory, documentOptions = {} } = env;
   const started = Date.now(), findings = [], coverage = {}, limits = [];
   const stop = () => { if (signal?.aborted) throw new DOMException("The examination was cancelled.", "AbortError"); };
@@ -60,25 +61,37 @@ export async function audit(bytes, env, { password, terms = [], onProgress = () 
   if (deep) { try { pre = examineObjects(cos, { visibleText: "" }).redactQuads; } catch { pre = new Map(); } }
 
   // Pages
-  const pages = [], surfaces = [];
+  const pages = [], surfaces = [], skipped = [];
   let failed = 0;
   for (let n = 1; n <= doc.numPages; n++) {
     stop(); onProgress({ stage: "page", page: n, pages: doc.numPages });
     try {
       const page = await doc.getPage(n), view = await openPage(page, pdfjs, canvasFactory, { ocConfig: oc });
       view.oc = oc;
+      const reading = typeof readPictures === "function" ? readPictures() : readPictures;
+      view.read = reading && env.read ? env.read : null;
       let quads = pre?.get(n) ?? [];
       if (!deep) quads = (await page.getAnnotations({ intent: "display" })).filter((a) => a.subtype === "Redact").map((a) => ({ rects: [a.rect] }));
       const r = await examinePage(view, { redactQuads: quads });
       for (const f of r.findings) findings.push({ ...f, page: n });
       pages.push({ page: n, ...r, findings: undefined });
-      onPage(n, r.visibleLines);
+      r.visibleBoxes.push(...r.pictured);
+      onPage(n, [...r.visibleLines, ...r.pictured]);
+      if (!reading && r.images) skipped.push(n);
+      if (r.unsure) limits.push(`The words in the picture on page ${n} could not be read reliably. It may be faint, handwritten or in a language other than English.`);
+      if (r.readFailed) limits.push(`The pictures on page ${n} could not be read: ${r.readFailed}`);
       if (r.notes.includes("too-many-shapes")) limits.push(`Page ${n} has too many shapes to lift one by one, so covered pictures were not checked there.`);
       page.cleanup();
     } catch (e) { if (e.name === "AbortError") throw e; failed++; pages.push({ page: n, error: e.message, visibleText: "", allText: "" }); limits.push(`Page ${n} could not be examined: ${e.message}`); }
   }
-  const visibleText = pages.map((p) => p.visibleText).join("\n");
-  for (const p of pages) surfaces.push({ where: "Visible page text", text: p.visibleText, page: p.page });
+  if (skipped.length) limits.push(`Words in pictures were not read on ${skipped.length === 1 ? "page" : "pages"} ${ranges(skipped)}, because reading was switched off.`);
+  const inPictures = (p) => (p.pictured ?? []).map((l) => l.text).join("\n");
+  const visibleText = pages.flatMap((p) => [p.visibleText, inPictures(p)]).join("\n");
+  for (const p of pages) {
+    surfaces.push({ where: "Visible page text", text: p.visibleText, page: p.page });
+    if (p.pictured?.length) surfaces.push({ where: "Words in a picture", text: inPictures(p), page: p.page, has: (t) => p.pictured.some((l) => l.has(t)) });
+    if (p.scanLayer) surfaces.push({ where: "Searchable text of a scan", text: p.scanLayer, page: p.page });
+  }
   for (const f of findings) if (f.text) surfaces.push({ where: CHECKS[f.check].title, text: f.text, page: f.page });
   const state = failed === 0 ? "done" : failed === doc.numPages ? "not run" : "partial";
   for (const c of ["covered-text", "covered-graphics", "unapplied-redaction", "hidden-layer-text", "off-page-text", "visible-elsewhere", "cropped-image", "width-leak"]) coverage[c] = state;
@@ -122,14 +135,14 @@ export async function audit(bytes, env, { password, terms = [], onProgress = () 
   } else coverage["earlier-revision"] = "not run";
 
   // Covered values that are also in plain sight
-  const covered = findings.filter((f) => f.text && f.page && ["covered-text", "unapplied-redaction", "hidden-layer-text"].includes(f.check));
+  const covered = findings.filter((f) => f.text && f.page && ["covered-text", "covered-graphics", "unapplied-redaction", "hidden-layer-text"].includes(f.check));
   const told = new Set();
-  for (const f of covered) for (const part of f.text.split(" / ")) {
+  for (const f of covered) for (const part of f.text.split(/ \/ |\n/)) {
     const k = squash(part); if (k.length < 6 || told.has(k) || (!classify(part).length && part.trim().split(/\s+/).length < 2)) continue;
     told.add(k);
     for (const p of pages) {
       const own = findings.filter((q) => q.page === p.page && q.check !== "visible-elsewhere" && q.view).flatMap((q) => [...q.view, ...(q.glyphBox ? [q.glyphBox] : [])]);
-      const view = (p.visibleBoxes ?? []).filter((v) => contains(v.text, part)).flatMap((v) => v.find(part)).filter((b) => !own.some((m) => overlap(m, b) > 0.3));
+      const view = (p.visibleBoxes ?? []).filter((v) => contains(v.text, part) || v.has?.(part)).flatMap((v) => v.find(part)).filter((b) => !own.some((m) => overlap(m, b) > 0.3));
       if (view.length) findings.push({ check: "visible-elsewhere", level: "exposed", text: part, page: p.page, from: f.page, view });
     }
   }
@@ -137,10 +150,10 @@ export async function audit(bytes, env, { password, terms = [], onProgress = () 
   // The reader's own list
   const list = [...new Set(terms.map((t) => t.trim()).filter((t) => squash(t).length > 1))];
   coverage["term-present"] = list.length ? "done" : "no list given";
-  for (const term of list) for (const s of surfaces) if (s.where !== "Visible page text" ? contains(s.text, term) : contains(s.text, term)) {
+  for (const term of list) for (const s of surfaces) if (contains(s.text, term) || s.has?.(term)) {
     if (findings.some((f) => f.check === "term-present" && f.text === term && f.where === s.where && f.page === s.page)) continue;
-    const p = s.where === "Visible page text" ? pages.find((q) => q.page === s.page) : null;
-    findings.push({ check: "term-present", level: "exposed", text: term, where: s.where, page: s.page, view: p?.visibleBoxes?.flatMap((v) => v.find(term)) });
+    const p = OPEN.includes(s.where) ? pages.find((q) => q.page === s.page) : null;
+    findings.push({ check: "term-present", level: "exposed", text: term, where: s.where, page: s.page, view: p?.visibleBoxes?.filter((v) => !!v.pictured === (s.where === OPEN[1])).flatMap((v) => v.find(term)) });
   }
 
   for (const f of findings) { const src = f.text ?? (f.fields ?? []).map((x) => x[1]).join("\n"); f.kinds = src ? classify(src).filter((k) => !(f.fields && k.label === "Date")).map((k) => k.label) : []; }
@@ -153,12 +166,13 @@ export async function audit(bytes, env, { password, terms = [], onProgress = () 
     file: { name, bytes: bytes.length, sha256, pages: doc.numPages, encrypted: !!cos?.encrypted, linearized: !!cos?.linearized, saves: cos?.revisions.length ?? null },
     summary: { verdict: count("exposed") ? "exposed" : missed.length ? "incomplete" : count("review") ? "review" : "nothing-found", exposed: count("exposed"), review: count("review"), note: count("note") },
     findings, coverage, limits,
-    pages: pages.map((p) => ({ page: p.page, characters: p.characters ?? 0, searchableScanCharacters: p.ocrChars ?? 0, images: p.images ?? 0, width: p.width, height: p.height, error: p.error })),
+    pages: pages.map((p) => ({ page: p.page, characters: p.characters ?? 0, searchableScanCharacters: p.ocrChars ?? 0, wordsInPictures: (p.pictured ?? []).reduce((s, l) => s + l.words.length, 0), images: p.images ?? 0, width: p.width, height: p.height, error: p.error })),
   };
   await doc.loadingTask.destroy();
   return report;
 }
 
+const ranges = (list) => { const out = []; for (const n of list) { const last = out.at(-1); if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]); } return out.map(([a, b]) => (a === b ? `${a}` : `${a}\u2013${b}`)).join(", "); };
 function overlap(a, b) { const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]); return w > 0 && h > 0 ? (w * h) / Math.max(1e-9, (b[2] - b[0]) * (b[3] - b[1])) : 0; }
 
 // An encrypted file is read through the viewer library, which holds the key.

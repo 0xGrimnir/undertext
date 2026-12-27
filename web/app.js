@@ -27,6 +27,19 @@ const env = {
   encode: (canvas, kind) => new Promise((ok, no) => canvas.toBlob(async (b) => (b ? ok(new Uint8Array(await b.arrayBuffer())) : no(new Error("The page picture could not be encoded."))), `image/${kind}`, 0.88)),
 };
 
+// The text recognition engine is unpacked when a page with a picture is first met.
+let worker = null, asked = 0; const waiting = new Map();
+function startReader() {
+  const code = $("reader-code"), files = code.dataset.files?.split(" "), part = (id) => $(id).textContent;
+  const w = new Worker(code.dataset.src ?? URL.createObjectURL(new Blob([code.textContent], { type: "text/javascript" })));
+  const ask = (message) => new Promise((ok, no) => { const id = ++asked; waiting.set(id, { ok, no }); w.postMessage({ id, ...message }); });
+  w.onmessage = ({ data }) => { const q = waiting.get(data.id); waiting.delete(data.id); data.error ? q?.no(new Error(data.error)) : q?.ok(data.words); };
+  w.onerror = (e) => { e.preventDefault?.(); for (const q of waiting.values()) q.no(new Error("Text recognition could not start in this browser.")); waiting.clear(); };
+  const ready = ask({ setup: files ? { files } : { engine: part("reader-engine"), language: part("reader-language") } }); ready.catch(() => {});
+  return async (picture) => { await ready; return ask({ picture }); };
+}
+env.read = async (picture) => (worker ??= startReader())(picture);
+
 const files = [];
 let current = null, page = 1, chosen = null, reveal = false, revealed = 0, drawing = 0, stop = null, queue = Promise.resolve();
 
@@ -38,7 +51,7 @@ async function examine(entry) {
   const onProgress = async (p) => { text.textContent = p.stage === "page" ? `Page ${p.page} of ${p.pages}` : p.stage === "revisions" ? (p.revision ? `Comparing save ${p.revision} of ${p.revisions}` : "Comparing earlier saves") : p.stage === "structure" ? "Reading the file structure" : "Opening"; if (p.stage === "page") bar.style.width = `${(p.page / p.pages) * 90}%`; };
   try {
     for (;;) {
-      const text = new Map(); try { entry.report = await audit(entry.bytes, env, { password: entry.password, terms: terms(), onProgress, onPage: (n, lines) => text.set(n, lines), signal: stop.signal, name: entry.name }); entry.text = text; entry.values = findValues(text); break; }
+      const text = new Map(); try { entry.report = await audit(entry.bytes, env, { password: entry.password, terms: terms(), onProgress, onPage: (n, lines) => text.set(n, lines), signal: stop.signal, name: entry.name, readPictures: () => $("pictures").checked }); entry.text = text; entry.values = findValues(text); break; }
       catch (e) { if (e.name !== "PasswordException") throw e; const p = await askPassword(entry, e.code === 2); if (p === null) throw new Error("This file needs a password."); entry.password = p; }
     }
     entry.state = "done"; entry.error = null;
@@ -116,7 +129,7 @@ function listFindings() {
   const top = el("div", { className: "bar" });
   top.append(el("p", {}, reveal ? "Recovered values are shown in full." : "Recovered values are masked."), el("button", { type: "button", className: "link", onclick: () => { reveal = !reveal; listFindings(); listChecks(); } }, reveal ? "Mask values" : "Show values"));
   if (r.findings.length) box.append(top);
-  else box.append(el("p", { className: "none" }, r.summary.verdict === "incomplete" ? "Nothing was found, but some checks did not run. See Report." : "None of the checks found anything. Look at each page yourself before release: legible text inside a scanned picture is not read by this tool."));
+  else box.append(el("p", { className: "none" }, r.summary.verdict === "incomplete" ? "Nothing was found, but some checks did not run. See Report." : "None of the checks found anything. Look at each page yourself before release. Words in pictures are read by text recognition, which can miss some."));
   for (const level of ["exposed", "review", "note"]) {
     const list = r.findings.filter((f) => f.level === level); if (!list.length) continue;
     box.append(el("h3", { className: `group ${level}` }, el("span", {}, LEVEL_LABEL[level]), el("span", {}, String(list.length))));
@@ -212,7 +225,7 @@ function listChecks() {
   const box = $("checks"), r = current?.report; box.replaceChildren();
   if (!r) { box.append(el("p", {}, "The list of checks appears here when the examination finishes.")); return; }
   const state = { done: "Done", partial: "Partly done", "not run": "Not run", "no list given": "No terms given" };
-  const facts = [["File", r.file.name], ["Size", `${r.file.bytes.toLocaleString("en-US")} bytes, ${plural(r.file.pages, "page", "pages")}`], ["Saves inside", String(r.file.saves ?? "Unknown")], ["SHA-256", r.file.sha256], ["Examined", `${r.examined.slice(0, 16).replace("T", " ")} UTC with Undertext ${VERSION}`]];
+  const facts = [["File", r.file.name], ["Size", `${r.file.bytes.toLocaleString("en-US")} bytes, ${plural(r.file.pages, "page", "pages")}`], ["Words in pictures", r.pages.some((p) => p.wordsInPictures) ? `${r.pages.reduce((s, p) => s + p.wordsInPictures, 0).toLocaleString("en-US")} read on ${plural(r.pages.filter((p) => p.wordsInPictures).length, "page", "pages")}` : "None read"], ["Saves inside", String(r.file.saves ?? "Unknown")], ["SHA-256", r.file.sha256], ["Examined", `${r.examined.slice(0, 16).replace("T", " ")} UTC with Undertext ${VERSION}`]];
   const name = r.file.name.replace(/\.pdf$/i, "").replace(/[^\w.-]+/g, "-");
   box.append(el("h2", {}, "Report"), el("p", {}, reveal ? "The report will contain recovered values in full. Treat it as confidential." : "The report will contain masked values, so it can be shared. Choose Show values under Findings to include them."),
     el("div", { className: "acts" }, el("button", { type: "button", className: "btn main", onclick: (e) => save(e.target, `${name}-report.md`, new Blob([toMarkdown(shareable(r, { reveal }))], { type: "text/markdown" })) }, "Save as Markdown"), el("button", { type: "button", className: "btn", onclick: (e) => save(e.target, `${name}-report.json`, new Blob([JSON.stringify(shareable(r, { reveal }), null, 2)], { type: "application/json" })) }, "Save as JSON")),
@@ -262,6 +275,7 @@ function listMarks() {
     const usual = list.filter((v) => !KINDS.find((k) => k.key === v.key).common), all = usual.length && usual.every((v) => m.values.includes(v.id));
     box.append(el("div", { className: "bar" }, el("h3", {}, "Recognized in the visible text"), usual.length ? el("button", { type: "button", className: "link", title: "Dates and amounts are left for you to choose", onclick: () => mark(all ? { values: m.values.filter((id) => !usual.some((v) => v.id === id)) } : { values: [...new Set([...m.values, ...usual.map((v) => v.id)])], left: again(usual.flatMap((v) => v.places)) }) }, all ? "Unmark all" : "Mark all but dates and amounts") : null));
     if (!list.length) box.append(el("p", {}, "No numbers, addresses or dates of a known form were recognized. Look through the pages yourself."));
+    if ([...(e.text?.values() ?? [])].some((l) => l.some((x) => x.pictured))) box.append(el("p", { className: "hint" }, "This file has words in pictures. They were read by text recognition, so compare them with the page and look for any that were missed."));
   }
   for (const k of KINDS) {
     const own = list.filter((v) => v.key === k.key); if (!own.length) continue;
@@ -281,7 +295,7 @@ $("phrase").onsubmit = (ev) => {
   ev.preventDefault(); const field = $("phrase-text"), text = field.value.trim(); if (!text || current?.state !== "done") return;
   if (current.marks.phrases.some((p) => squash(p.text) === squash(text))) { field.value = ""; return; }
   const places = findTerm(current.text, text);
-  if (!places.length) { $("count").textContent = `\u201c${text}\u201d does not occur in the visible text. If you can see it, it is part of a picture, so draw a box over it.`; return; }
+  if (!places.length) { $("count").textContent = `\u201c${text}\u201d does not occur in the visible text. If you can see it, it is part of a picture that could not be read, so draw a box over it.`; return; }
   mark({ phrases: [...current.marks.phrases, { text, places }], left: again(places) }); field.value = "";
   if (!places.some((p) => p.page === page)) { page = places[0].page; draw(); }
 };
@@ -335,9 +349,9 @@ $("fix").onclick = async (ev) => {
     const extra = toBoxes(own, $("also").checked ? openSightings(r) : new Map());
     // The copy is searched for every value that was marked throughout.
     const gone = [...(entry.values ?? []).filter((v) => entry.marks.values.includes(v.id) && whole(v)).map((v) => v.value), ...entry.marks.phrases.filter(whole).map((p) => p.text)].filter((t) => squash(t).length > 5);
-    const done = await repair(entry.bytes, env, { dpi: +$("dpi").value, searchable: $("searchable").checked, password: entry.password, extraBoxes: extra, onProgress: (p) => { out.firstChild.textContent = `Painting page ${p.page} of ${p.pages}.`; } });
+    const done = await repair(entry.bytes, env, { dpi: +$("dpi").value, searchable: $("searchable").checked, password: entry.password, extraBoxes: extra, pictured: new Map([...entry.text].map(([n, lines]) => [n, lines.filter((l) => l.pictured)])), onProgress: (p) => { out.firstChild.textContent = `Painting page ${p.page} of ${p.pages}.`; } });
     out.firstChild.textContent = "Examining the clean copy.";
-    const after = await audit(done.bytes, env, { terms: [...new Set([...terms(), ...gone])], name: entry.name.replace(/^Sample: /, "").replace(/\.pdf$/i, "") + "-clean.pdf" });
+    const after = await audit(done.bytes, env, { terms: [...new Set([...terms(), ...gone])], readPictures: () => $("pictures").checked, name: entry.name.replace(/^Sample: /, "").replace(/\.pdf$/i, "") + "-clean.pdf" });
     if (current !== entry) return;
     const s = after.summary, blob = new Blob([done.bytes], { type: "application/pdf" });
     out.replaceChildren(el("div", { className: "out" }, el("h2", {}, s.exposed ? `${plural(s.exposed, "item", "items")} still to deal with` : "The clean copy is ready"),
@@ -362,6 +376,7 @@ function tab(name) {
 tabs.forEach((t, i) => { $(`t-${t}`).onclick = () => tab(t); $(`t-${t}`).onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; tab(n); $(`t-${n}`).focus(); } }; });
 $("file").onchange = (e) => { openFiles(e.target.files); e.target.value = ""; };
 $("sample").onclick = openSample;
+$("pictures").onchange = () => { if (!$("pictures").checked) return; queue = queue.then(async () => { for (const f of files) if (f.state === "done" && f.report.limits.some((l) => l.startsWith("Words in pictures were not read"))) { await examine(f); if (current === f) show(f); } }); };
 $("pick").onchange = (e) => show(files[+e.target.value]);
 $("prev").onclick = () => { page--; chosen = null; listFindings(); draw(); };
 $("next").onclick = () => { page++; chosen = null; listFindings(); draw(); };

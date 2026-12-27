@@ -29,6 +29,8 @@ Options
   --redact-term <text> In that copy, also black out this name or phrase (repeatable)
   --searchable        Keep a text layer of the visible words in the repaired copy
   --dpi <number>      Resolution of the repaired copy (default 200)
+  --no-pictures       Do not read the words in scans and other pictures, which is
+                      faster but leaves them unexamined
   --password <text>   Password for an encrypted file
   --fail-on <level>   Exit with status 1 at "exposed" (default), "review" or "never"
   -h, --help          Show this text
@@ -45,7 +47,7 @@ let opts, files;
 try {
   ({ values: opts, positionals: files } = parseArgs({ allowPositionals: true, options: {
     term: { type: "string", multiple: true, default: [] }, terms: { type: "string" }, json: { type: "boolean" }, markdown: { type: "boolean" }, reveal: { type: "boolean", default: false },
-    fix: { type: "string" }, searchable: { type: "boolean", default: false }, "cover-visible": { type: "boolean", default: false }, redact: { type: "string" }, "redact-term": { type: "string", multiple: true, default: [] }, dpi: { type: "string", default: "200" }, password: { type: "string" }, "fail-on": { type: "string", default: "exposed" },
+    fix: { type: "string" }, searchable: { type: "boolean", default: false }, "cover-visible": { type: "boolean", default: false }, redact: { type: "string" }, "redact-term": { type: "string", multiple: true, default: [] }, dpi: { type: "string", default: "200" }, password: { type: "string" }, "no-pictures": { type: "boolean", default: false }, "fail-on": { type: "string", default: "exposed" },
     help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } } }));
 } catch (e) { fail(e.message); }
 if (opts.version) { console.log(VERSION); process.exit(0); }
@@ -70,7 +72,7 @@ const terms = [...opts.term]; if (opts.terms) terms.push(...(await readFile(opts
 const { env } = await import("../src/node.js");
 env.encode = async (c, kind) => new Uint8Array(await c.encode(kind, kind === "jpeg" ? 88 : undefined));
 const reports = []; let status = 0;
-const examine = async (bytes, name, password, onPage) => audit(bytes, env, { terms, password, name, onPage });
+const examine = async (bytes, name, password, onPage) => audit(bytes, env, { terms, password, name, onPage, readPictures: !opts["no-pictures"] });
 const show = (r) => {
   console.log(`\n${r.file.name}\n${VERDICT[r.summary.verdict]}`);
   for (const f of r.findings) {
@@ -93,7 +95,7 @@ for (const f of list) {
       const extra = opts["cover-visible"] ? openSightings(full) : new Map(), chosen = findValues(text).filter((v) => kinds.includes(v.key));
       toBoxes(chosen.flatMap((v) => v.places), extra);
       for (const t of opts["redact-term"]) { const places = findTerm(text, t); if (!places.length) console.error(`undertext: "${t}" does not occur in the visible text`); toBoxes(places, extra); }
-      const fixed = await repair(bytes, env, { dpi, searchable: opts.searchable, password: opts.password, extraBoxes: extra });
+      const fixed = await repair(bytes, env, { dpi, searchable: opts.searchable, password: opts.password, extraBoxes: extra, pictured: opts["no-pictures"] ? new Map() : new Map([...text].map(([n, lines]) => [n, lines.filter((l) => l.pictured)])) });
       await writeFile(opts.fix, fixed.bytes);
       const after = shareable(await examine(fixed.bytes, basename(opts.fix)), { reveal: opts.reveal });
       if (!opts.json && !opts.markdown) { show(r); console.log(`\nWrote ${opts.fix} and examined it:`); }

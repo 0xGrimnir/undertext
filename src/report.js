@@ -43,6 +43,6 @@ export function toMarkdown(report) {
   }
   o.push("## What was checked", "", "| Check | Status | Scope |", "|---|---|---|", ...Object.entries(CHECKS).map(([k, c]) => `| ${c.title} | ${report.coverage[k] ?? "not run"} | ${c.scope} |`), "");
   if (report.limits.length) o.push("## Limits of this examination", "", ...report.limits.map((l) => `- ${l}`), "");
-  o.push("Text that is part of a scanned picture and still legible is not read by this tool. Look at every page before release.", "");
+  o.push("Words in pictures are read by text recognition, which can miss or misread them. Look at every page before release.", "");
   return o.join("\n");
 }

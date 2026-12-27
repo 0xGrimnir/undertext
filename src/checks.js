@@ -42,7 +42,7 @@ export function explain(f) {
       tiny: "This text is drawn too small to read, but it can still be copied.",
       clipped: "This text is masked by a clipping path. It can still be copied.",
     }[f.why];
-    case "covered-graphics": return `${f.surface[0].toUpperCase()}${f.surface.slice(1)} covers ${f.overImage ? "part of a picture" : "a drawing"} that is still stored in full. Removing the shape shows what is underneath.`;
+    case "covered-graphics": return f.fromPicture ? `${f.surface[0].toUpperCase()}${f.surface.slice(1)} covers part of a picture that is still stored in full. These words were read from the covered part, so compare them with the page as stored.` : `${f.surface[0].toUpperCase()}${f.surface.slice(1)} covers ${f.overImage ? "part of a picture" : "a drawing"} that is still stored in full. Removing the shape shows what is underneath.`;
     case "unapplied-redaction": return f.text ? "A redaction mark was placed over this text but never applied, so the text is untouched." : "A redaction mark was placed here but never applied. No text was found under it; check for a picture.";
     case "hidden-layer-text": return "This text is on a layer that is switched off. Any reader can switch it on.";
     case "off-page-text": return "This text lies outside the visible area of the page. Changing the crop brings it back.";

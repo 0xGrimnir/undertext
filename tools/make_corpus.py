@@ -3,7 +3,7 @@
 
 Every file isolates one way a redaction can fail (or one ordinary construction
 that must not be reported). All names, numbers and addresses are fictional.
-Requires pikepdf, Pillow and the qpdf command line tool.
+Requires pikepdf, Pillow, fontTools and the qpdf command line tool.
 """
 import io, json, os, subprocess, sys, zlib
 import pikepdf
@@ -381,6 +381,60 @@ def type3(d):
 
 save(new(base() + T(72, 500, "aaaa aaaaaa", 20, "F2"), type3(-0.001)), "clean-09-inverted-type3-font", [], "Visible text in a font whose glyph space is upside down")
 save(new(base() + box(146, 618, 40, 15) + T(150, 622, "No")), "leak-34-black-on-black", ["covered-text"], "A short answer in black type on a black highlight")
+
+# ---------------------------------------------------------------- words in pictures
+AGAIN = ALL + [(72, 480, "Payment will be released to Mary Major on receipt.")]
+save(new("q 612 0 0 792 0 0 cm /Im1 Do Q\n" + BOXES, lambda p: {"/XObject": Dictionary(Im1=img_xobj(p, scan(AGAIN)))}),
+     "leak-35-scan-names-again", ["covered-graphics", "visible-elsewhere"], "A name is covered once in a scan and legible further down in the same scan")
+
+FORM = [(72, 700, "INTAKE FORM"), (72, 660, "Name: John Stiles"), (72, 636, "Social Security number: 123-45-6789"), (72, 612, "Telephone: (202) 555-0142"),
+        (72, 588, "Email: john@example.org"), (72, 548, "The applicant was seen on 14 October 2026 and will return in the spring."), (72, 524, "Mr. Stiles asked that letters be sent to his office.")]
+
+
+def worn(lines, angle=0.0):
+    """A greyish, grainy and slightly crooked scan."""
+    import random
+    random.seed(7)
+    im = scan(lines).convert("L").rotate(angle, fillcolor=255, resample=Image.BICUBIC).point(lambda v: 38 + int(v * 0.8))
+    px = im.load()
+    for _ in range(60000):
+        x, y = random.randrange(im.width), random.randrange(im.height)
+        px[x, y] = max(0, min(255, px[x, y] + random.randrange(-70, 40)))
+    return im
+
+
+save(new("q 612 0 0 792 0 0 cm /Im1 Do Q\n", lambda p: {"/XObject": Dictionary(Im1=img_xobj(p, worn(FORM, 0.7), "JPEG"))}),
+     "clean-10-worn-scan", [], "A grainy, slightly crooked scan without a text layer")
+save(new("q 792 0 0 612 0 0 cm /Im1 Do Q\n", lambda p: {"/XObject": Dictionary(Im1=img_xobj(p, scan(FORM).transpose(Image.ROTATE_90)))}, mediabox=(0, 0, 792, 612)),
+     "clean-11-sideways-scan", [], "A scan that lies on its side")
+
+
+def outlines(lines):
+    """Lettering stored as filled shapes, as some programs export it."""
+    from fontTools.ttLib import TTFont
+    from fontTools.pens.recordingPen import DecomposingRecordingPen
+    from fontTools.pens.qu2cuPen import Qu2CuPen
+    font = TTFont(FONT_FILE)
+    glyphs, cmap, em, out = font.getGlyphSet(), font.getBestCmap(), font["head"].unitsPerEm, []
+    for x, y, s in lines:
+        for ch in s:
+            g, k = cmap[ord(ch)], 12 / em
+            pen = DecomposingRecordingPen(glyphs)
+            glyphs[g].draw(Qu2CuPen(pen, 1.0, all_cubic=True))
+            at = lambda q: f"{x + q[0] * k:.2f} {y + q[1] * k:.2f}"
+            for op, a in pen.value:
+                if op == "moveTo": out.append(at(a[0]) + " m")
+                elif op == "lineTo": out.append(at(a[0]) + " l")
+                elif op == "curveTo": out.append(" ".join(at(q) for q in a) + " c")
+                else: out.append("h")
+            out.append("f")
+            x += font["hmtx"][g][0] * k
+    return "0 g\n" + "\n".join(out) + "\n"
+
+
+FONT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "node_modules", "pdfjs-dist", "standard_fonts", "LiberationSans-Regular.ttf")
+save(new(outlines(FORM)), "clean-12-outlined-lettering", [], "Lettering stored as shapes rather than text")
+
 
 json.dump(MANIFEST, open(os.path.join(OUT, "manifest.json"), "w"), indent=2)
 print(len(MANIFEST), "files")

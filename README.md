@@ -4,6 +4,8 @@ Undertext examines redacted PDF files and reports the content they still give aw
 
 The project site is [0xgrimnir.github.io/undertext](https://0xgrimnir.github.io/undertext/).
 
+Scanned pages are covered as well. Undertext reads the words in scans and other pictures on the device itself, so they can be searched and redacted like ordinary text.
+
 Everything happens on your own computer. The browser version is a single HTML file that works without a network connection, and its content security policy makes the browser refuse any attempt to send data out.
 
 ## Use it in a browser
@@ -52,12 +54,12 @@ node cli/undertext.js ./outgoing --fail-on review
 | Check | What it covers |
 |---|---|
 | Text under a cover | Text hidden by any opaque shape, pattern, picture, annotation, thick line or matching color, and text drawn invisibly |
-| Picture or drawing under a cover | Scans, signatures and line work beneath an opaque shape |
+| Picture or drawing under a cover | Scans, signatures and line work beneath an opaque shape. Words in the covered part are read and shown |
 | Redaction mark not applied | Marks that a redaction tool placed and never carried out |
 | Text on a hidden layer | Optional content that is switched off |
 | Text outside the visible page | Text beyond the crop |
-| Covered value printed elsewhere | A covered value that is still legible in another place |
-| Listed term still present | Your own list, searched in text, comments, metadata, attachments, bookmarks, form fields and earlier saves |
+| Covered value printed elsewhere | A covered value that is still legible in another place, including inside a scan |
+| Listed term still present | Your own list, searched in text, scans, comments, metadata, attachments, bookmarks, form fields and earlier saves |
 | Earlier version inside the file | Each earlier save, opened and compared with the current one |
 | Leftover content | Deleted pages, unused page content and unused pictures that are still stored |
 | Form field value | Values that a hidden or unpainted field keeps |
@@ -70,6 +72,14 @@ node cli/undertext.js ./outgoing --fail-on review
 | Stored page thumbnail | Miniatures that may predate the redaction |
 | Box that measures the removed word | Close-fitting boxes whose width narrows down a short name |
 
+## Scans and pictures
+
+When a page contains a picture, or lettering that was stored as outlines, Undertext reads the words in it. The recognition engine and its English data are part of the tool, so nothing is downloaded and nothing is sent. Scans that lie on their side or upside down are turned first.
+
+The words are then treated like the rest of the page. They are searched for your terms and for covered values, they are offered under **Redact**, and the searchable option adds them to the clean copy. If a black box was drawn over a scan, the covered part of the picture is read too, which shows what the box gives away. The clean copy is itself read again before you save it, to confirm that the marked words are gone from the picture.
+
+Reading takes about one to five seconds for a page. It can be switched off above the results, or with `--no-pictures` on the command line, and the report then lists the pages that were not read.
+
 Recovered values are also recognized by type. Payment cards, IBANs and US bank routing numbers are confirmed by their check digits.
 
 Findings have three levels. **Recoverable** means that content is hidden from the reader but still in the file. **Needs review** means that something may disclose more than intended. **For information** gives context.
@@ -80,7 +90,7 @@ Each page is painted twice, once as a reader sees it and once with its text with
 
 ## Limits
 
-- Legible words inside a scanned picture are not read, because Undertext does not perform text recognition. Look at every page before release.
+- Text recognition makes mistakes. It can miss or misread words in faint, crooked or low-resolution scans, and it is built for printed English. It does not read handwriting dependably. Look at every page before release.
 - Recognition of values follows known forms. It misses values in other forms and values that are split across two lines, so read the pages as well.
 - A black box that was burned into a scan is not measured, so a tight box in a scan is not reported.
 - In an encrypted file, leftover objects, tags, thumbnails and photograph metadata cannot be examined. The report says so, and the exit status reflects it.
@@ -91,11 +101,11 @@ Each page is painted twice, once as a reader sees it and once with its text with
 ## Develop
 
 ```sh
-npm test            # examines the 43 files in test/corpus and repairs the failing ones
+npm test            # examines the 47 files in test/corpus and repairs the failing ones
 npm run build       # writes docs/undertext.html and the two extension files
 node tools/build.mjs out         # also leaves the unpacked extensions in the folder "out"
 node tools/make_figures.mjs     # redraws the pictures on the project site
-python3 tools/make_corpus.py    # rebuilds the test files (needs pikepdf, Pillow and qpdf)
+python3 tools/make_corpus.py    # rebuilds the test files (needs pikepdf, Pillow, fontTools and qpdf)
 ```
 
 Every person, company and number in the test files and in the sample is fictional.

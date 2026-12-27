@@ -1,6 +1,6 @@
 {
   "name": "undertext",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Finds content that redacted PDF files still give away, and writes clean copies. Runs entirely on your own computer.",
   "type": "module",
   "license": "Apache-2.0",
@@ -43,14 +43,16 @@
     "build": "node tools/build.mjs"
   },
   "dependencies": {
-    "pdfjs-dist": "6.5.438",
-    "pdf-lib": "1.17.1",
+    "@napi-rs/canvas": "1.2.1",
+    "@tesseract.js-data/eng": "1.0.0",
     "fflate": "0.8.4",
-    "@napi-rs/canvas": "1.2.1"
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
-    "esbuild": "0.28.2",
     "@fontsource-variable/familjen-grotesk": "6.0.0",
-    "@fontsource-variable/spline-sans-mono": "6.0.0"
+    "@fontsource-variable/spline-sans-mono": "6.0.0",
+    "esbuild": "0.28.2"
   }
 }

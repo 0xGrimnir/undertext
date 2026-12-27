@@ -27,7 +27,7 @@ export function findTerm(text, term) {
   const out = [], word = term.trim().split(/\s+/);
   for (const [page, lines] of text) {
     const boxes = [];
-    for (const line of lines) if (contains(line.text, term)) boxes.push(...line.find(term));
+    for (const line of lines) if (contains(line.text, term) || line.has?.(term)) boxes.push(...line.find(term));
     if (word.length > 1) {
       const parts = lines.flatMap((l) => l.parts);
       for (let k = 1; k < word.length; k++) {

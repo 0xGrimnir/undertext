@@ -66,6 +66,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:28px;background:var(--ink)
 #panel{background:var(--paper);display:flex;flex-direction:column;min-height:0}
 #files{display:flex;align-items:center;gap:12px;padding:10px 24px;border-bottom:1px solid var(--rule)}
 #files select{flex:1;border:0;background:none;min-height:36px;font-weight:600;text-overflow:ellipsis}
+#reading{padding:8px 24px;border-bottom:1px solid var(--rule);max-width:none;font-size:15px;align-items:center}#reading input{margin:0}
+.hint{font-size:15px;color:var(--soft);padding-bottom:12px}
 #progress{display:flex;align-items:center;gap:12px;padding:8px 24px;border-bottom:1px solid var(--rule);font-size:14px}
 #progress div{flex:1;height:8px;background:var(--desk)}#progress i{display:block;height:100%;width:0;background:var(--ink)}
 #progress button{border:0;background:none;text-decoration:underline;min-height:36px}
@@ -146,6 +148,6 @@ dialog h2{font-size:22px;margin-bottom:6px}
 dialog input{width:100%;min-height:44px;border:1px solid var(--ink);padding:0 12px;margin:14px 0}
 dialog div{display:flex;gap:10px;justify-content:flex-end}
 @media(min-width:981px){body{height:100dvh;overflow:hidden}}
-@media(max-width:980px){header{grid-template-columns:minmax(0,1fr) auto;padding:18px 16px 20px}#verdict{grid-column:1/-1;order:3}main{grid-template-columns:minmax(0,1fr)}.tools,.scroller{padding-inline:16px}#panel{order:0}[role=tabpanel],#files,.tabs,#progress{padding-inline:16px}[role=tabpanel]{overflow:visible}}
+@media(max-width:980px){header{grid-template-columns:minmax(0,1fr) auto;padding:18px 16px 20px}#verdict{grid-column:1/-1;order:3}main{grid-template-columns:minmax(0,1fr)}.tools,.scroller{padding-inline:16px}#panel{order:0}[role=tabpanel],#files,.tabs,#progress,#reading{padding-inline:16px}[role=tabpanel]{overflow:visible}}
 @media(max-width:600px){header{grid-template-columns:minmax(0,1fr)}#verdict{order:0}.open .btn{flex:1}.lift{flex:1 1 100%}#marks .tag{font-size:12px;line-height:15px;min-width:16px;padding:0 3px;left:calc(3px + var(--n)*19px)}.tabs{gap:13px}.bar{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

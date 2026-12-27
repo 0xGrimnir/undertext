@@ -27,7 +27,7 @@
   <div class="lead">
     <h1>This memo was redacted. Drag the red line to read what is still in the file.</h1>
     <p>Undertext examines PDF files for content that a redaction hid but did not remove. You can mark further redactions yourself, and Undertext writes a clean copy in which none of that content exists.</p>
-    <p class="go"><a class="btn" href="undertext.html">Open the tool</a><a class="btn line" href="undertext.html" download="undertext.html">Download it, 4.5 MB</a></p>
+    <p class="go"><a class="btn" href="undertext.html">Open the tool</a><a class="btn line" href="undertext.html" download="undertext.html">Download it, 10 MB</a></p>
     <p class="fine">It is one HTML page that works offline. The browser is instructed to block every connection the page could make, so a file you open stays on your computer.</p>
   </div>
   <figure class="desk">
@@ -63,7 +63,8 @@
         <h3>On the page</h3>
         <dl>
           <dt>Covered text</dt><dd>Text hidden by any shape, picture, annotation or matching color</dd>
-          <dt>Covered pictures</dt><dd>Scans, signatures and line work beneath an opaque shape</dd>
+          <dt>Covered pictures</dt><dd>Scans, signatures and line work beneath an opaque shape, with any words in them read out</dd>
+          <dt>Words in scans</dt><dd>Printed words in scans and other pictures, searched like ordinary text</dd>
           <dt>Unapplied marks</dt><dd>Redactions that were placed in an editor and never carried out</dd>
           <dt>Hidden layers</dt><dd>Text on a layer that is switched off</dd>
           <dt>Cropped areas</dt><dd>Text and picture areas outside the visible page</dd>
@@ -92,8 +93,8 @@
     <div class="work">
       <figure><img src="figures/redact.webp" width="1600" height="1000" alt="The Redact panel beside the fictional memorandum. A telephone number, a name and a drawn area are marked, and the recognized values are listed with check boxes." loading="lazy"><figcaption>Marked areas stay see-through until the clean copy is written, so you can check them.</figcaption></figure>
       <div>
-        <p>Draw boxes on the page, tick the values that Undertext recognized, or enter a name to mark every place where it is visible. It recognizes fifteen kinds of value, including Social Security, card and account numbers.</p>
-        <p>The clean copy paints the marked areas black and leaves out the words beneath them. Undertext then searches the copy for what you marked before you save it. The copy is free, and your original is never changed.</p>
+        <p>Draw boxes on the page, tick the values that Undertext recognized, or enter a name to mark every place where it is visible. It recognizes fifteen kinds of value, including Social Security, card and account numbers, and it finds them in scanned pages as well.</p>
+        <p>The clean copy paints the marked areas black and leaves out the words beneath them. Undertext then reads the finished copy and searches it for what you marked before you save it. The copy is free, and your original is never changed.</p>
       </div>
     </div>
   </section>
@@ -120,8 +121,8 @@ node cli/undertext.js filing.pdf \
   <section id="limits">
     <h2>An examination that finds nothing is not proof that a file is safe</h2>
     <div class="cols">
-      <p>Undertext does not read words inside a scanned picture, so look at every page before release. In an encrypted file some checks cannot run, and the report says which ones. A clean copy keeps the size of each box, which can still narrow down a short name.</p>
-      <p>The test suite covers 43 purpose-built files. The engine has also been run on more than 1,100 public PDFs, most of them collected because they are difficult to read. Reports of files that it gets wrong are welcome in the <a href="https://github.com/0xGrimnir/undertext/issues">issue tracker</a>. Please remove anything confidential first.</p>
+      <p>Undertext reads the printed English words in a scan, but recognition can miss or misread some of them, and it does not read handwriting dependably. Look at every page before release. In an encrypted file some checks cannot run, and the report says which ones. A clean copy keeps the size of each box, which can still narrow down a short name.</p>
+      <p>The test suite covers 47 purpose-built files. The engine has also been run on more than 1,100 public PDFs, most of them collected because they are difficult to read. Reports of files that it gets wrong are welcome in the <a href="https://github.com/0xGrimnir/undertext/issues">issue tracker</a>. Please remove anything confidential first.</p>
     </div>
   </section>
 </main>

@@ -15,9 +15,10 @@ const op = (name, ...args) => PDFOperator.of(name, args.map((a) => (typeof a ===
 /**
  * @param {Uint8Array} bytes
  * @param {object} env {pdfjs, canvasFactory, documentOptions, encode(canvas, kind) -> Promise<Uint8Array>}
- * @param {object} options {dpi, searchable, password, extraBoxes: Map<page, [[x0,y0,x1,y1] in page fractions]>, onProgress}
+ * @param {object} options {dpi, searchable, password, extraBoxes: Map<page, [[x0,y0,x1,y1] in page fractions]>,
+ * pictured: Map<page, lines> when the words in pictures were already read by audit(), onProgress}
  */
-export async function repair(bytes, env, { dpi = 200, searchable = false, password, extraBoxes = new Map(), onProgress = () => {} } = {}) {
+export async function repair(bytes, env, { dpi = 200, searchable = false, password, extraBoxes = new Map(), pictured, onProgress = () => {} } = {}) {
   const { pdfjs, canvasFactory, documentOptions = {}, encode } = env;
   const doc = await pdfjs.getDocument({ ...documentOptions, data: bytes.slice(), password, verbosity: 0, isEvalSupported: false, enableXfa: false }).promise;
   const oc = await doc.getOptionalContentConfig({ intent: "display" });
@@ -42,11 +43,12 @@ export async function repair(bytes, env, { dpi = 200, searchable = false, passwo
     const img = jpg && jpg.length < png.length * 0.7 ? await out.embedJpg(jpg) : await out.embedPng(png);
     const W = view.w / view.scale, H = view.h / view.scale, np = out.addPage([W, H]);
     if (searchable) {
-      const small = await openPage(page, pdfjs, canvasFactory, { ocConfig: oc }); small.oc = oc;
+      const small = await openPage(page, pdfjs, canvasFactory, { ocConfig: oc }); small.oc = oc; small.read = pictured ? null : env.read;
       const seen = await examinePage(small, { redactQuads: [] });
       const key = np.node.newFontDictionary("Text", font.ref), ops = [op("BT"), op("Tr", 3)];
       // Words are placed one by one, so a black area removes only the words it touches.
-      for (const run of seen.visibleBoxes) for (const [i, v] of run.words.entries()) {
+      for (const run of [...seen.visibleBoxes, ...(pictured?.get(n) ?? seen.pictured)]) for (const [i, v] of run.words.entries()) {
+        if (v.sure < 30) continue;
         const box = [v.box[0] * view.w, v.box[1] * view.h, v.box[2] * view.w, v.box[3] * view.h];
         if (black.some((b) => Math.min(b[2], box[2]) > Math.max(b[0], box[0]) && Math.min(b[3], box[3]) - Math.max(b[1], box[1]) > (box[3] - box[1]) * 0.2)) { dropped++; continue; }
         const text = [...v.text].filter((c) => { try { font.encodeText(c); return true; } catch { return false; } }).join("");

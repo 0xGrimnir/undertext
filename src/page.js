@@ -9,6 +9,7 @@
 //
 // A second ablation withholds the opaque shapes themselves, which exposes
 // scans, signatures and drawings that sit underneath them.
+import { DPI, readArea, readPage } from "./pictures.js";
 
 import { squash } from "./patterns.js";
 
@@ -305,7 +306,7 @@ export async function openPage(page, pdfjs, canvasFactory, { scale = 2, ocConfig
     after?.();
     return { canvas, ctx, px: new Pixels(ctx.getImageData(0, 0, w, h).data, w, h) };
   };
-  return { page, viewport, scale, w, h, OPS, paint };
+  return { page, pdfjs, canvasFactory, viewport, scale, w, h, OPS, paint };
 }
 
 const isText = (OPS, fn) => fn === OPS.showText || fn === OPS.showSpacedText;
@@ -394,7 +395,7 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
   const groups = new Map();
   for (const g of hidden) { const k = g.why + (g.cover ? `:${g.cover.kind === "image" ? "image" : g.cover.annot ?? "shape"}` : ""); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(g); }
 
-  const findings = []; let ocrChars = 0;
+  const findings = [], scanLayer = []; let ocrChars = 0;
   const toPdf = (r) => { const p = viewport.convertToPdfPoint(r[0], r[1]), q = viewport.convertToPdfPoint(r[2], r[3]); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])].map((v) => +v.toFixed(1)); };
   const norm = (r) => { const c = inter(r, pageBox) ?? r; return [c[0] / w, c[1] / h, c[2] / w, c[3] / h]; };
   for (const list of groups.values()) for (const run of runs(list)) {
@@ -405,7 +406,7 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
     const isOcr = scanLike && (g0.why === "invisible" || (g0.why === "cover" && g0.cover.kind === "image" && area(g0.cover.box) > 0.45 * w * h));
     if (isOcr) {
       const solid = st && (st.dark > 0.85 || st.std < 4);
-      if (!solid) { ocrChars += alnum.length; continue; }
+      if (!solid) { ocrChars += alnum.length; scanLayer.push(run.text); continue; }
       if (alnum.length < 3) continue;
       findings.push({ check: "covered-text", level: st.mean < 128 ? "exposed" : "review", why: "ocr", surface: describe(st), run, box: run.box });
       continue;
@@ -430,6 +431,10 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
     for (const f of rest) findings.splice(findings.indexOf(f), 1);
   }
 
+  // Recognition works on a sharper painting that leaves out the page's own text.
+  let finer = null;
+  const sharp = async (drop) => { finer ??= await openPage(page, view.pdfjs, view.canvasFactory, { scale: DPI / 72, ocConfig: view.oc }); return finer.paint((i, l) => !drop?.has(i) && !isText(OPS, l.fnArray[i])); };
+
   // 3. Is anything other than text underneath an opaque shape?
   const minW = 6 * px, minH = 4 * px;
   const candidates = opaque.filter((c) => { const b = inter(c.box, pageBox); return b && b[2] - b[0] >= minW && b[3] - b[1] >= minH && area(b) < 0.6 * w * h && (c.kind !== "image" || (seen.px.stats(b, 2)?.std ?? 99) < 3); });
@@ -451,6 +456,8 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
       done.push(b);
       const overImage = images.some((im) => im.op < c.op && area(inter(im.box, b)) > 0.5 * area(b));
       const plain = top.mean > 235 && top.std < 4;
+      const words = view.read ? await readArea((await sharp(drop)).px, b.map((v) => (v * DPI) / 72 / view.scale), view.read) : "";
+      if (words) { findings.push({ check: "covered-graphics", level: "exposed", surface: describe(top), box: b, cover: c, overImage, fromPicture: true, run: { text: words, box: b } }); continue; }
       findings.push({ check: "covered-graphics", level: dark ? "exposed" : (overImage || plain) && area(b) < 0.2 * w * h ? "review" : "note", surface: describe(top), box: b, cover: c, overImage });
     }
   }
@@ -485,12 +492,23 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
     findings.push({ check: "width-leak", level: "note", box: c.box, widthPt: (c.box[2] - c.box[0]) / view.scale, gapPt: (right.box[0] - left.box[2]) / view.scale, font: left.font, sizePt: em / view.scale });
   }
 
+  // 7. Words that are part of a picture, or lettering stored as outlines.
+  let pictured = [], unsure = false, readFailed = null;
+  if (view.read) {
+    const shown = images.filter((im) => !im.group).map((im) => inter(im.box, pageBox)).filter(Boolean), share = shown.reduce((s, b) => s + area(b), 0) / (w * h);
+    const outlined = visible.length < 40 && noText.px.detail([0, 0, w, h], 0).frac > 0.004;
+    if (share > 0.004 || outlined) try {
+      const got = await readPage((await sharp()).px, view.read, { sideways: share > 0.45 });
+      pictured = got.lines; unsure = got.unsure;
+    } catch (e) { readFailed = e.message; }
+  }
+
   const visibleRuns = runs(glyphs.filter((g) => g.visible && !g.outside));
   const visibleText = visibleRuns.map((r) => r.text).join("\n");
   const allText = runs(glyphs).map((r) => r.text).join("\n");
   const visibleBoxes = visibleRuns.map((r) => ({ text: r.text, box: norm(r.box), words: words(r.glyphs).map((w) => ({ text: w.text, box: norm(w.box) })), find: (term) => locate(r.glyphs, term).map(norm) }));
   const visibleLines = rows(visibleRuns).map((r) => ({ text: r.text, box: norm(r.box), find: (term) => locate(r.glyphs, term).map(norm), parts: r.parts.map((q) => visibleBoxes[visibleRuns.indexOf(q)]) }));
   for (const f of findings) { f.text = f.run?.text?.replace(/^[\s,;:]+|[\s,;:]+$/g, "") ?? null; f.bbox = toPdf(f.box); f.view = (f.boxes ?? [f.box]).map(norm); f.glyphBox = f.run && f.run.box ? norm(f.run.box) : null; f.liftOps = f.cover ? [f.cover.op] : []; delete f.run; delete f.cover; delete f.box; delete f.boxes; }
-  return { findings, visibleText, allText, visibleBoxes, visibleLines, notes, ocrChars, characters: glyphs.filter((g) => !g.space).length, shapes: shapes.length, images: images.length, width: raw(view)[0], height: raw(view)[1] };
+  return { findings, pictured, unsure, readFailed, scanLayer: scanLayer.join("\n"), visibleText, allText, visibleBoxes, visibleLines, notes, ocrChars, characters: glyphs.filter((g) => !g.space).length, shapes: shapes.length, images: images.length, width: raw(view)[0], height: raw(view)[1] };
 }
 const raw = (v) => [v.w / v.scale, v.h / v.scale];

@@ -107,3 +107,36 @@ test("a phrase that continues on the next line is found on both", async () => {
   assert.equal(findTerm(text, "Mile").length, 0, "part of a short word is not a match");
   assert.deepEqual(findValues(text).map((v) => v.value), ["+1 202 555 0143"]);
 });
+
+const lines = async (name, options = {}) => { const text = new Map(), report = await audit(load(name), env, { ...options, onPage: (n, l) => text.set(n, l) }); return { text, report }; };
+
+test("words in worn, sideways and outlined pages are read and can be marked", async () => {
+  for (const name of ["clean-10-worn-scan", "clean-11-sideways-scan", "clean-12-outlined-lettering"]) {
+    const { text, report } = await lines(name);
+    assert.deepEqual(findValues(text).map((v) => `${v.key}:${v.value}`), ["ssn:123-45-6789", "email:john@example.org", "phone:(202) 555-0142", "date:14 October 2026"], name);
+    assert.equal(findTerm(text, "Stiles").length, 2, name);
+    assert.ok(report.pages[0].wordsInPictures > 30); assert.deepEqual(report.limits, []);
+  }
+  const at = findTerm((await lines("clean-11-sideways-scan")).text, "Intake form")[0].box;
+  assert.ok(at[3] - at[1] > (at[2] - at[0]) * 2, "a box on a sideways scan stands upright");
+});
+
+test("words marked in a scan are gone from the picture and from its text", async () => {
+  const { text } = await lines("clean-10-worn-scan"), pictured = text;
+  const places = [...findValues(text).filter((v) => v.key !== "date").flatMap((v) => v.places), ...findTerm(text, "Stiles")];
+  const fixed = await repair(load("clean-10-worn-scan"), env, { dpi: 150, searchable: true, pictured, extraBoxes: toBoxes(places) });
+  const terms = ["Stiles", "123-45-6789", "john@example.org", "555-0142"], after = await audit(fixed.bytes, env, { terms: [...terms, "INTAKE FORM"] });
+  assert.deepEqual([...new Set(after.findings.map((f) => f.text))], ["INTAKE FORM"], "only the unmarked words can still be read");
+  assert.deepEqual(after.findings.map((f) => f.where).sort(), ["Searchable text of a scan", "Words in a picture"]);
+});
+
+test("words under a box on a scan are read from the stored picture", async () => {
+  const r = await audit(load("leak-09-scan-under-boxes"), env);
+  assert.deepEqual(r.findings.map((f) => f.text), ["Mary Major", "123-45-6789", "$62,750.00"]);
+  assert.ok(r.findings.every((f) => f.fromPicture && f.level === "exposed"));
+});
+
+test("reading pictures can be switched off, and the report says so", async () => {
+  const { text, report } = await lines("clean-10-worn-scan", { readPictures: false });
+  assert.equal(text.get(1).length, 0); assert.match(report.limits.join(), /not read on page 1/);
+});

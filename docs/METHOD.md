@@ -14,6 +14,14 @@ On a page that is mostly one picture, invisible text is normal, because it is th
 
 Opaque shapes that lie over something else are withheld together, along with all text, and the areas they covered are examined. Detail that is constant along a row or a column is removed first, so table rules and grid lines are not mistaken for content. What remains is a scan, a signature or a drawing.
 
+## Words in pictures
+
+A page that contains a picture, or that has almost no text but a good deal of line work, is painted once more at 200 dpi without its own text. What is left is read by Tesseract, which runs inside the tool. Solid black blocks are turned white first, because recognition otherwise misreads the words that touch them. If a page that is mostly one picture cannot be read upright, it is tried in the other three directions at half size, and the best direction is read in full.
+
+Recognition reports how sure it is of each word. Doubtful words are kept for searching and marking, because a wrong suggestion costs less than a missed one, but words that amount to guesses are dropped, and the least certain are left out of the text layer of a clean copy. When a term is searched for in a picture, the letter O and the digit 0 count as the same, and so do the letters l and i and the digit 1. If most of a page could not be read with confidence, the report says so.
+
+The covered part of a picture is read separately, from a painting in which the covers are lifted.
+
 ## File structure
 
 Undertext reads the file from the first byte to the last with its own object reader, including superseded and unreferenced objects and the contents of object streams.
@@ -32,4 +40,4 @@ A phrase is matched without regard to case, accents, spacing or punctuation. If 
 
 ## Clean copies
 
-Each page is painted at the chosen resolution, redaction marks and the areas you marked are filled with solid black, and a new file is assembled from those pictures alone. With the searchable option, words that passed the visibility test and do not touch a black area are added one by one as an invisible text layer. The result is then examined like any other file and searched for the values and phrases that were marked.
+Each page is painted at the chosen resolution, redaction marks and the areas you marked are filled with solid black, and a new file is assembled from those pictures alone. With the searchable option, words that passed the visibility test and do not touch a black area are added one by one as an invisible text layer. The result is then examined like any other file and searched for the values and phrases that were marked. This includes reading the finished pictures, so a word that is still legible is found even though the copy holds no text.

@@ -45,6 +45,7 @@
 
   <section id="panel" aria-label="Results">
     <div id="files"><label for="pick">File</label><select id="pick"></select></div>
+    <label class="check" id="reading"><input type="checkbox" id="pictures" checked><span>Read the words in scans and pictures</span></label>
     <div id="progress" hidden><div><i></i></div><span></span><button id="cancel" type="button">Stop</button></div>
     <div class="tabs" role="tablist" aria-label="Results">
       <button role="tab" id="t-findings" aria-controls="findings" aria-selected="true">Findings</button>
@@ -80,6 +81,7 @@
 </main>
 <div id="drop" hidden><p>Drop the files to examine them here</p></div>
 <dialog id="secret"><form method="dialog"><h2>This file needs a password</h2><p id="secret-name"></p><input id="secret-value" type="password" autocomplete="off" aria-label="Password"><div><button class="btn" value="skip">Skip this file</button><button class="btn main" value="ok">Open</button></div></form></dialog>
+<!--DATA-->
 <!--JS-->
 </body>
 </html>
