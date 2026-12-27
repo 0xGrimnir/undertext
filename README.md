@@ -33,7 +33,7 @@ Recovered values are masked in the output unless you add `--reveal`. The exit st
 
 | Check | What it covers |
 |---|---|
-| Text under a cover | Text hidden by any opaque shape, pattern, picture, annotation, thick line or matching colour, and text drawn invisibly |
+| Text under a cover | Text hidden by any opaque shape, pattern, picture, annotation, thick line or matching color, and text drawn invisibly |
 | Picture or drawing under a cover | Scans, signatures and line work beneath an opaque shape |
 | Redaction mark not applied | Marks that a redaction tool placed and never carried out |
 | Text on a hidden layer | Optional content that is switched off |
@@ -52,13 +52,13 @@ Recovered values are masked in the output unless you add `--reveal`. The exit st
 | Stored page thumbnail | Miniatures that may predate the redaction |
 | Box that measures the removed word | Close-fitting boxes whose width narrows down a short name |
 
-Recovered values are also recognised by type. Payment cards, IBANs and US bank routing numbers are confirmed by their check digits.
+Recovered values are also recognized by type. Payment cards, IBANs and US bank routing numbers are confirmed by their check digits.
 
 Findings have three levels. **Recoverable** means that content is hidden from the reader but still in the file. **Needs review** means that something may disclose more than intended. **For information** gives context.
 
 ## How covered text is found
 
-Each page is painted twice, once as a reader sees it and once with its text withheld. A character whose removal changes no pixel is not visible, so it is hidden, whatever hides it. The method does not depend on the colour of the cover. [docs/METHOD.md](docs/METHOD.md) describes this and the other checks.
+Each page is painted twice, once as a reader sees it and once with its text withheld. A character whose removal changes no pixel is not visible, so it is hidden, whatever hides it. The method does not depend on the color of the cover. [docs/METHOD.md](docs/METHOD.md) describes this and the other checks.
 
 ## Limits
 
@@ -80,6 +80,6 @@ python3 tools/make_corpus.py    # rebuilds the test files (needs pikepdf, Pillow
 
 Every person, company and number in the test files and in the sample is fictional.
 
-## Licence
+## License
 
 Copyright 2026 Tyler L. Jones, Jones Unlimited ([ORCID 0009-0007-5393-7584](https://orcid.org/0009-0007-5393-7584)). Undertext is available under the [Apache License 2.0](LICENSE). You may change and redistribute it provided that you keep the [NOTICE](NOTICE) file. Third-party components are listed in [THIRD-PARTY.md](THIRD-PARTY.md).

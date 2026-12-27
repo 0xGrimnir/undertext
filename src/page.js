@@ -4,7 +4,7 @@
 // The central test is ablation. The page is painted once as a reader sees it
 // and again with its text withheld. A character whose removal changes no
 // pixel contributes nothing visible, so it is hidden, whatever hides it: a
-// black box, a white box, a pattern, a photograph, a matching colour, a
+// black box, a white box, a pattern, a photograph, a matching color, a
 // switched-off layer or an annotation. No brightness threshold is involved.
 //
 // A second ablation withholds the opaque shapes themselves, which exposes
@@ -210,8 +210,8 @@ export function describe(st) {
   if (!st) return "an area outside the page";
   if (st.std > 9) return "a pattern or picture";
   const [r, g, b] = st.rgb, spread = Math.max(r, g, b) - Math.min(r, g, b);
-  if (spread > 40) return "a coloured shape";
-  return st.mean < 60 ? "a black shape" : st.mean > 235 ? "a white shape" : "a grey shape";
+  if (spread > 40) return "a colored shape";
+  return st.mean < 60 ? "a black shape" : st.mean > 235 ? "a white shape" : "a gray shape";
 }
 
 // Joins characters into lines in painting order.
@@ -303,7 +303,7 @@ export function withhold(OPS, glyphs) {
 export async function examinePage(view, { annotations = [], redactQuads = [] } = {}) {
   const { page, OPS, paint, w, h, viewport } = view, pageBox = [0, 0, w, h], notes = [];
   // The list must come from the painter itself: getOperatorList() returns a
-  // differently optimised one whose positions do not line up.
+  // differently optimized one whose positions do not line up.
   let opList = { fnArray: [], argsArray: [] };
   const seen = await paint((i, l) => { opList = l; return true; });
   const fonts = (id) => { try { return page.commonObjs.has(id) ? page.commonObjs.get(id) : null; } catch { return null; } };
@@ -351,7 +351,7 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
     if (cover && !(g.mode === 3 && cover.kind === "image" && area(cover.box) > 0.5 * w * h)) return { why: "cover", cover };
     if (g.mode === 3) return { why: "invisible", cover };
     if (!inside(g.clip, cx, cy)) return { why: "clipped" };
-    return { why: g.tiny ? "tiny" : "colour" };
+    return { why: g.tiny ? "tiny" : "color" };
   };
   // A letter whose edge peeks out between fully covered ones belongs with them.
   for (let i = 1; i < glyphs.length - 1; i++) {
@@ -381,7 +381,7 @@ export async function examinePage(view, { annotations = [], redactQuads = [] } =
       findings.push({ check: "covered-text", level: st.mean < 128 ? "exposed" : "review", why: "ocr", surface: describe(st), run, box: run.box });
       continue;
     }
-    if (g0.why === "colour" && alnum.length < (ns && ns.mean < 90 ? 2 : 3)) continue;   // short words matter under black, not on blank paper
+    if (g0.why === "color" && alnum.length < (ns && ns.mean < 90 ? 2 : 3)) continue;   // short words matter under black, not on blank paper
     if (/^YVer\d\w*$/.test(alnum)) continue;                                       // marker that Acrobat signatures leave behind
     if (alnum.length === 1 && g0.why !== "cover") continue;
     if (/^(.)\1*$/.test(alnum) && alnum.length > 2) { notes.push("filler"); continue; }        // XXXX placed under a box on purpose

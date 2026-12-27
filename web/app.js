@@ -129,7 +129,7 @@ function listFindings() {
       if (on) {
         const more = el("div", { className: "more" }, el("p", {}, explain(f)));
         if (f.repeats) more.append(el("p", {}, `The same text is hidden ${f.repeats} times on this page.`));
-        if (f.kinds?.length) more.append(el("p", {}, `Recognised as: ${f.kinds.join(", ")}.`));
+        if (f.kinds?.length) more.append(el("p", {}, `Recognized as: ${f.kinds.join(", ")}.`));
         if (f.fields) { const shown = reveal ? f.fields : shareable(r).findings.find((q) => q.id === f.id).fields; more.append(el("dl", {}, ...shown.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))); }
         for (const h of f.history ?? []) more.append(el("p", {}, [h.when, h.action, h.softwareAgent].filter(Boolean).join(", ")));
         if (REMEDY[f.check]) more.append(el("p", {}, REMEDY[f.check]));

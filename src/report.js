@@ -36,7 +36,7 @@ export function toMarkdown(report) {
       if (f.repeats) o.push("", `The same text is hidden ${f.repeats} times on this page.`);
       if (f.text) o.push("", "```text", f.text.replace(/```/g, "'''"), "```");
       if (f.fields) o.push("", ...f.fields.map(([k, v]) => `- ${k}: ${v.replace(/\n/g, " ")}`));
-      if (f.kinds?.length) o.push("", `Recognised as: ${f.kinds.join(", ")}.`);
+      if (f.kinds?.length) o.push("", `Recognized as: ${f.kinds.join(", ")}.`);
       if (REMEDY[f.check]) o.push("", `Remedy: ${REMEDY[f.check]}`);
       o.push("");
     }

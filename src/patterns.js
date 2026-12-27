@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Recognises values that are usually redacted, using check digits where a
+// Recognizes values that are usually redacted, using check digits where a
 // format has one so that ordinary numbers are not mislabelled.
 
 const digits = (s) => s.replace(/\D/g, "");

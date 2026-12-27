@@ -70,7 +70,7 @@ const show = (r) => {
     console.log(`    ${explain(f)}`);
     if (f.text) for (const l of f.text.split("\n").slice(0, 12)) console.log(`      ${l}`);
     if (f.fields) for (const [k, v] of f.fields.slice(0, 20)) console.log(`      ${k}: ${v.replace(/\s+/g, " ").slice(0, 160)}`);
-    if (f.kinds?.length) console.log(`    Recognised as: ${f.kinds.join(", ")}`);
+    if (f.kinds?.length) console.log(`    Recognized as: ${f.kinds.join(", ")}`);
   }
   for (const l of r.limits) console.log(`\n  Limit: ${l}`);
 };

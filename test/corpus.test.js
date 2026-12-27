@@ -53,7 +53,7 @@ test("a masked report does not repeat recovered values", async () => {
   }
 });
 
-test("values are recognised by their check digits", () => {
+test("values are recognized by their check digits", () => {
   const kinds = (s) => classify(s).map((k) => k.label);
   assert.deepEqual(kinds("4111 1111 1111 1111"), ["Payment card number"]);
   assert.deepEqual(kinds("4111 1111 1111 1112"), []);

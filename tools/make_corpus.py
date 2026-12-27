@@ -159,7 +159,7 @@ save(new("q 612 0 0 792 0 0 cm /Im1 Do Q\n" + ocr, lambda p: {"/XObject": Dictio
      "leak-11-ocr-layer-survives", ["covered-text"], "Boxes are burned into the scan but the OCR text layer was kept")
 
 save(new(base() + T(150, 646, NAME, color="1 g") + T(150, 622, SSN, color="1 g")), "leak-12-white-on-white", ["covered-text"],
-     "Text recoloured to match the page")
+     "Text recolored to match the page")
 
 
 def crop(pdf):

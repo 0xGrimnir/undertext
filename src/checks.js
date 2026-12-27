@@ -38,7 +38,7 @@ export function explain(f) {
       cover: `This text sits underneath ${f.surface}. Anyone can select and copy it.`,
       ocr: `The scan shows ${f.surface} here, but the searchable text layer still holds the words.`,
       invisible: "This text is stored with an invisible drawing mode. It can still be searched and copied.",
-      colour: `This text has the same colour as ${f.surface} behind it. It can still be searched and copied.`,
+      color: `This text has the same color as ${f.surface} behind it. It can still be searched and copied.`,
       tiny: "This text is drawn too small to read, but it can still be copied.",
       clipped: "This text is masked by a clipping path. It can still be copied.",
     }[f.why];

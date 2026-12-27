@@ -6,7 +6,7 @@ A page is painted at two canvas pixels per point. The instruction list that the 
 
 Characters that overlap are placed in separate layers, and each layer is withheld on its own, so that a white "REDACTED" label drawn over a box does not vouch for the text beneath it. When a character is withheld, its advance width is kept, so the rest of the line does not move. A letter printed twice in the same place would hide itself from this test, so such pairs are also tested together.
 
-The reason is worked out afterwards: a hidden layer, a position outside the page, the last opaque object painted over the character, an invisible drawing mode, a clipping path, or a matching colour.
+The reason is worked out afterwards: a hidden layer, a position outside the page, the last opaque object painted over the character, an invisible drawing mode, a clipping path, or a matching color.
 
 On a page that is mostly one picture, invisible text is normal, because it is the searchable layer of a scan. That text is reported only where the scan itself shows a solid area.
 

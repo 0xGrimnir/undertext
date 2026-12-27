@@ -69,7 +69,7 @@
     "expect": [
       "covered-text"
     ],
-    "note": "Text recoloured to match the page"
+    "note": "Text recolored to match the page"
   },
   "leak-13-cropped-page": {
     "expect": [
